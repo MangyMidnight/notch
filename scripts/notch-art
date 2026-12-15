@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Saves a cover picture and prints where. The folder is in memory and cleared at logout.
+set -euo pipefail
+dir=${XDG_RUNTIME_DIR:?}/notch-covers
+mkdir -p "$dir"
+file=$dir/$(printf %s "$1" | sha1sum | cut -c1-16)
+if [[ ! -s $file ]]; then
+  curl -sfL --proto '=https,file' --max-time 15 --max-filesize 5000000 -o "$file.part" "$1"
+  mv "$file.part" "$file"
+fi
+echo "$file"

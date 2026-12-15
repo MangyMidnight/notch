@@ -1,0 +1,3 @@
+#!/bin/sh
+# Starts the notch. Arguments go to quickshell, e.g. `notch ipc call notch view open`.
+exec quickshell -p "${NOTCH_QML:-@datadir@}" "$@"

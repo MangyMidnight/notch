@@ -1,0 +1,211 @@
+// Everything the notch shows: the song, weather, load, batteries, and the saved choices.
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Mpris
+import Quickshell.Services.UPower
+
+Singleton {
+    id: info
+
+    // ---- choices, kept in ~/.local/state/notch/settings.json
+    property alias theme: saved.theme
+    property alias show: saved.show
+    property alias size: saved.size // of the closed notch while no music is open
+    property alias pinned: saved.pinned // opens on a click only, not on hover
+    // Where it was dragged to. `edge` is its top, or its bottom when `up` (it then opens
+    // upwards). `centre` -1 is the middle; `monitor` is "x,y", empty for the main one.
+    readonly property var place: {
+        const p = saved.position.split(" ");
+        const ok = p.length === 4 && isFinite(p[1]) && isFinite(p[2]);
+        return ok ? { monitor: p[0], centre: Number(p[1]), edge: Number(p[2]), up: p[3] === "up" }
+                  : { monitor: "", centre: -1, edge: 0, up: false };
+    }
+    // One value on purpose: as separate ones, some were lost when several changed at once.
+    function setPlace(monitor, centre, edge, up) { saved.position = [monitor, centre, edge, up ? "up" : "down"].join(" "); }
+    readonly property real scale: ({ small: 1, medium: 1.35, large: 1.75 })[size] ?? 1
+    function toggle(id) {
+        saved.show = saved.show.includes(id) ? saved.show.filter(x => x !== id) : [...saved.show, id];
+    }
+    FileView {
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/notch/settings.json"
+        blockLoading: true
+        printErrors: false
+        onAdapterUpdated: writeAdapter()
+        JsonAdapter {
+            id: saved
+            property string theme: "graphite"
+            property list<string> show: ["weather"]
+            property string size: "medium"
+            property bool pinned: false
+            property string position: ""
+        }
+    }
+
+    // ---- song
+    // NOTCH_PLAYER: part of the player's MPRIS name, such as spotify, firefox or mpv.
+    readonly property string wanted: (Quickshell.env("NOTCH_PLAYER") || "spotify").toLowerCase()
+    readonly property string playerName: wanted === "spotify" ? "Spotify" : wanted[0].toUpperCase() + wanted.slice(1)
+    readonly property var player: Mpris.players.values.find(p => p.dbusName.toLowerCase().includes(wanted)) ?? null
+    // Not the playback state: Spotify never announces it when it opens paused, so it would stay "stopped".
+    readonly property bool hasSong: !!player && !!player.trackTitle
+    readonly property bool playing: hasSong && player.isPlaying
+    readonly property string title: hasSong ? player.trackTitle : ""
+    readonly property string artist: hasSong ? player.trackArtist : ""
+    readonly property real length: hasSong && player.lengthSupported ? player.length : 0
+    readonly property real progress: length > 0 ? Math.min(1, player.position / length) : 0
+    Timer {
+        running: info.playing
+        interval: 1000
+        repeat: true
+        onTriggered: info.player.positionChanged()
+    }
+    function clock(s) {
+        s = Math.max(0, Math.floor(s));
+        return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    }
+
+    // ---- the player's own volume, 0 to 1
+    readonly property bool hasVolume: hasSong && player.canControl && player.volumeSupported
+    property real asked: -1 // what was just chosen, shown until the player has caught up
+    property real unmuted: 0.5 // what to go back to
+    readonly property real volume: asked >= 0 ? asked : hasVolume ? Math.max(0, Math.min(1, player.volume)) : 0
+    readonly property bool muted: volume < 0.005
+    function setVolume(v) {
+        if (!hasVolume) return;
+        asked = Math.max(0, Math.min(1, v));
+        player.volume = asked;
+        caughtUp.restart();
+    }
+    function toggleMute() {
+        if (muted) return setVolume(unmuted);
+        unmuted = volume;
+        setVolume(0);
+    }
+    Timer { id: caughtUp; interval: 500; onTriggered: info.asked = -1 }
+
+    // ---- cover and its colour
+    property string cover: ""
+    readonly property string coverUrl: hasSong ? player.trackArtUrl : ""
+    onCoverUrlChanged: {
+        art.running = false;
+        if (coverUrl) {
+            art.command = ["notch-art", coverUrl];
+            art.running = true;
+        } else cover = "";
+    }
+    Process {
+        id: art
+        stdout: StdioCollector { onStreamFinished: info.cover = text.trim() ? "file://" + text.trim() : "" }
+    }
+    ColorQuantizer {
+        id: colours
+        source: info.cover
+        depth: 3
+        rescaleSize: 64
+    }
+    // The most colourful one; hslSaturation alone would favour near-black and near-white.
+    readonly property color tint: {
+        let best = Qt.color("#5a5a5a"), score = 0.12;
+        for (const c of info.cover ? colours.colors : []) {
+            const chroma = Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+            if (chroma > score) {
+                score = chroma;
+                best = c;
+            }
+        }
+        return best;
+    }
+    function shade(lightness, most) {
+        return Qt.hsla(Math.max(0, tint.hslHue), Math.min(most, tint.hslSaturation), lightness, 1);
+    }
+
+    // Bars: random, not the real sound. A slow timer keeps this from costing anything.
+    property var bars: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
+    Timer {
+        running: info.playing
+        interval: 110
+        repeat: true
+        onTriggered: info.bars = info.bars.map(v => v * 0.45 + (0.2 + Math.random() * 0.8) * 0.55)
+        onRunningChanged: if (!running) info.bars = info.bars.map(() => 0.2)
+    }
+
+    // ---- weather
+    property var weather: null
+    Process {
+        id: weatherRun
+        command: ["notch-weather"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { info.weather = JSON.parse(text); } catch (e) {}
+            }
+        }
+        onExited: code => {
+            weatherNext.interval = code === 0 ? 900000 : 60000;
+            weatherNext.restart();
+        }
+    }
+    Timer { id: weatherNext; onTriggered: weatherRun.running = true }
+    readonly property string weatherIcon: {
+        if (!weather) return "cloud_off";
+        const c = weather.code;
+        if (c <= 1) return weather.day ? "sunny" : "clear_night";
+        if (c === 2) return weather.day ? "partly_cloudy_day" : "partly_cloudy_night";
+        if (c === 45 || c === 48) return "foggy";
+        if ([71, 73, 75, 77, 85, 86].includes(c)) return "weather_snowy";
+        if (c >= 95) return "thunderstorm";
+        return c >= 51 ? "rainy" : "cloud";
+    }
+    readonly property string weatherWord: ({ sunny: "Clear", clear_night: "Clear", partly_cloudy_day: "Partly cloudy",
+        partly_cloudy_night: "Partly cloudy", foggy: "Fog", weather_snowy: "Snow", thunderstorm: "Thunderstorm",
+        rainy: "Rain", cloud: "Cloudy", cloud_off: "No weather" })[weatherIcon]
+    function degrees(v) { return v === undefined || v === null ? "–" : Math.round(v) + "°"; }
+
+    // ---- load: only read while something shows it
+    property bool open: false
+    property var load: ["-", "-", "-", "-", "-"] // CPU %, CPU °C, memory %, GPU %, GPU °C
+    Process {
+        command: ["notch-stats"]
+        running: info.open || info.show.includes("temps") || info.load[0] === "-" // once at the start, so opening has numbers
+        stdout: SplitParser { onRead: line => info.load = line.trim().split(/\s+/) }
+    }
+    function unit(i, u) { return load[i] === undefined || load[i] === "-" ? "–" : load[i] + u; }
+
+    // ---- batteries
+    function battery(type, name) {
+        const d = UPower.devices.values.find(d => d.ready && d.isPresent && (d.type === type || (name && d.model?.includes(name))));
+        if (!d || d.percentage <= 0) return null;
+        return { percent: Math.round(d.percentage * 100), charging: d.state === UPowerDeviceState.Charging };
+    }
+    // Some devices report no type: NOTCH_HEADSET and NOTCH_MOUSE match part of the model name instead.
+    readonly property var headset: battery(UPowerDeviceType.Headset, Quickshell.env("NOTCH_HEADSET") || "")
+    readonly property var mouse: battery(UPowerDeviceType.Mouse, Quickshell.env("NOTCH_MOUSE") || "")
+    function low(b) { return !!b && !b.charging && b.percent <= 15; }
+
+    // NOTCH_FONT: the font of all text. Unset, the desktop's own.
+    readonly property string font: Quickshell.env("NOTCH_FONT") || Qt.application.font.family
+
+    SystemClock { id: time; precision: SystemClock.Minutes }
+    readonly property date now: time.date
+
+    // ---- small items beside the song. A nearly empty battery always shows.
+    readonly property var chips: {
+        const out = [];
+        const date = { icon: "calendar_today", text: Qt.formatDate(now, "ddd, MMM d") };
+        if (show.includes("time")) out.push({ icon: "schedule", text: Qt.formatTime(now, "h:mm AP") });
+        if (show.includes("date")) out.push(date);
+        if (show.includes("weather") && weather) out.push({ icon: weatherIcon, text: degrees(weather.temp) });
+        if (show.includes("temps")) {
+            out.push({ icon: "memory", text: unit(1, "°") });
+            out.push({ icon: "developer_board", text: unit(4, "°") });
+        }
+        if (headset && (show.includes("headset") || low(headset)))
+            out.push({ icon: "headphones", text: headset.percent + "%", warn: low(headset) });
+        if (mouse && (show.includes("mouse") || low(mouse)))
+            out.push({ icon: "mouse", text: mouse.percent + "%", warn: low(mouse) });
+        if (!out.length && !hasSong) out.push(date);
+        return out;
+    }
+}

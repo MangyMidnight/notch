@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Every 3 seconds: CPU %, CPU °C, memory %, GPU %, GPU °C. "-" means unknown.
+# GPU: nvidia-smi when it is installed, otherwise an AMD card's own counters.
+set -euo pipefail
+
+cpu_temp=''
+for d in /sys/class/hwmon/*; do
+  case $(cat "$d/name" 2>/dev/null) in k10temp | zenpower | coretemp | cpu_thermal) cpu_temp=$d/temp1_input ;; esac
+done
+
+gpu_busy='' gpu_temp=''
+if ! command -v nvidia-smi >/dev/null; then
+  for card in /sys/class/drm/card*/device; do
+    [[ -r $card/gpu_busy_percent ]] || continue
+    gpu_busy=$card/gpu_busy_percent
+    for h in "$card"/hwmon/hwmon*; do
+      if [[ -r $h/temp1_input ]]; then gpu_temp=$h/temp1_input; fi
+    done
+    break
+  done
+fi
+
+read_gpu() {
+  if command -v nvidia-smi >/dev/null; then
+    nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null |
+      awk -F, 'NR == 1 { printf "%d %d", $1, $2 }'
+  elif [[ -n $gpu_busy ]]; then
+    local t=-
+    if [[ -n $gpu_temp ]]; then t=$(($(<"$gpu_temp") / 1000)); fi
+    echo "$(<"$gpu_busy") $t"
+  fi
+}
+
+read_cpu() { awk 'NR == 1 { print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6 }' /proc/stat; }
+read -r total idle < <(read_cpu)
+sleep 0.4
+while true; do
+  read -r t i < <(read_cpu)
+  cpu=$((t > total ? 100 - 100 * (i - idle) / (t - total) : 0))
+  total=$t idle=$i
+  ram=$(awk '/^MemTotal/ { t = $2 } /^MemAvailable/ { a = $2 } END { printf "%d", 100 * (t - a) / t }' /proc/meminfo)
+  temp=-
+  if [[ -n $cpu_temp && -r $cpu_temp ]]; then temp=$(($(<"$cpu_temp") / 1000)); fi
+  gpu=$(read_gpu) || gpu=
+  echo "$cpu $temp $ram ${gpu:-- -}"
+  sleep 3
+done
