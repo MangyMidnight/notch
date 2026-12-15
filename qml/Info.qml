@@ -14,6 +14,7 @@ Singleton {
     property alias colour: saved.colour // system, album or custom
     property alias custom: saved.custom // the custom colour, "#rrggbb"
     property alias show: saved.show
+    property alias hide: saved.hide // what the open notch leaves out; see `openKeys`
     property alias size: saved.size // of the closed notch: small, medium or large
     property alias pinned: saved.pinned // the lock: opens on a click only, not on hover
     property alias onTop: saved.onTop // closed, too, it stays above every window, full-screen games too
@@ -49,6 +50,13 @@ Singleton {
             list = [...list.filter(x => x !== "batteries"), ...batteries.map(b => b.key)];
         saved.show = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
     }
+    // What the open notch shows below the song, in its order: everything not hidden. Hidden is
+    // saved rather than shown, so a new battery, or an item added later, shows by itself.
+    // As one string, so it only changes when an item or a device comes or goes.
+    readonly property string openKeys: ["weather", "highlow", "rain", "cpu", "gpu", "memory"]
+        .concat(batteries.map(b => b.key), ["date"]).join("\n")
+    function showsOpen(id) { return !hide.includes(id); }
+    function toggleOpen(id) { saved.hide = hide.includes(id) ? hide.filter(x => x !== id) : [...hide, id]; }
     FileView {
         id: settingsFile
         path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/notch/settings.json"
@@ -66,6 +74,7 @@ Singleton {
             property string colour: "system"
             property string custom: "#b763cb"
             property list<string> show: ["weather"]
+            property list<string> hide: []
             property string size: "small"
             property bool pinned: false
             property bool onTop: false
@@ -450,6 +459,23 @@ Singleton {
     readonly property bool fahrenheit: units === "fahrenheit"
     // A new unit: fetch the weather again at the next check (shown converted until then).
     onUnitsChanged: if (isFinite(weatherDue)) weatherDue = 0
+
+    // ---- the open notch's items below the song, by key (see `openKeys`): an icon, a value and
+    // what it is
+    function fact(key) {
+        const b = key.startsWith("battery:") ? batteries.find(x => x.key === key) ?? null : null;
+        if (b) return { icon: b.icon, head: b.percent + "%", note: b.charging ? b.name + ", charging" : b.name, warn: low(b) };
+        switch (key) {
+        case "weather": return { icon: weatherIcon, head: degrees(weather?.temp), note: weatherWord };
+        case "highlow": return { icon: "device_thermostat", head: degrees(weather?.high) + " / " + degrees(weather?.low), note: "High / low" };
+        case "rain": return { icon: "water_drop", head: weather ? (weather.rain ?? 0) + "%" : "–", note: "Rain today" };
+        case "cpu": return { icon: "memory", head: heat(1, true), note: "CPU " + unit(0, "%") };
+        case "gpu": return { icon: "developer_board", head: heat(4, true), note: "GPU " + unit(3, "%") };
+        case "memory": return { icon: "storage", head: unit(2, "%"), note: "Memory" };
+        case "date": return { icon: "calendar_today", head: dayMonth, note: weekday };
+        }
+        return { icon: "help", head: "–", note: "" };
+    }
 
     // ---- small items beside the song. A nearly empty battery always shows.
     readonly property var chips: {

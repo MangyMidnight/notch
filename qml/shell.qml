@@ -240,6 +240,8 @@ ShellRoot {
         }
         // For scripts: notch ipc call notch view open|picker|closed; style NAME; colour system|album|#rrggbb;
         // size small|medium|large; items weather,cpu,... (what the closed notch shows, comma-separated);
+        // openItems weather,cpu,... (what the open notch shows below the song: weather, highlow, rain,
+        // cpu, gpu, memory, date, battery:MODEL; the rest is hidden);
         // top true|false; lock true|false. `theme NAME` is the older name for style and colour both.
         IpcHandler {
             target: "notch"
@@ -256,6 +258,10 @@ ShellRoot {
                 if (["small", "medium", "large"].includes(name)) Info.size = name;
             }
             function items(list: string): void { Info.show = list.split(",").map(i => i.trim()).filter(i => i); }
+            function openItems(list: string): void {
+                const keep = list.split(",").map(i => i.trim());
+                Info.hide = Info.openKeys.split("\n").filter(k => !keep.includes(k));
+            }
             function top(on: bool): void { Info.onTop = on; } // e.g. from a game's launch script
             function lock(on: bool): void { Info.pinned = on; }
         }
