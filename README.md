@@ -43,9 +43,9 @@ Pick one with the palette button. It changes right away.
 
 | | |
 |:-:|:-:|
-| <img src="docs/style-graphite.gif" width="380" alt="Graphite theme"><br>Graphite | <img src="docs/style-outline.gif" width="380" alt="Purple outline theme"><br>Purple outline |
-| <img src="docs/style-album.gif" width="380" alt="Album colour theme"><br>Album colour: takes its colour from the cover | <img src="docs/style-island.gif" width="380" alt="Tiny island theme"><br>Tiny island |
-| <img src="docs/style-progress.gif" width="380" alt="Progress edge theme"><br>Progress edge | <img src="docs/style-bare.gif" width="380" alt="No shape theme"><br>No shape |
+| <img src="docs/style-graphite.gif" width="320" alt="Graphite theme"><br>Graphite | <img src="docs/style-outline.gif" width="320" alt="Purple outline theme"><br>Purple outline |
+| <img src="docs/style-album.gif" width="320" alt="Album colour theme"><br>Album colour: takes its colour from the cover | <img src="docs/style-island.gif" width="320" alt="Tiny island theme"><br>Tiny island |
+| <img src="docs/style-progress.gif" width="320" alt="Progress edge theme"><br>Progress edge | <img src="docs/style-bare.gif" width="320" alt="No shape theme"><br>No shape |
 
 ## Make it yours
 

@@ -74,7 +74,7 @@ scene_hero() {
   ipc theme graphite
   sleep 1
   record hero 640 330
-  sleep 1.4
+  sleep 1
   ipc view open
   sleep 2.6
   player Next
@@ -89,21 +89,16 @@ scene_picker() {
   player Previous
   sleep 1.5
   record picker 640 460
-  sleep 0.8
+  sleep 0.3
   ipc view picker
-  sleep 1.6
+  sleep 1.4
   for t in island album outline progress bare graphite; do
     ipc theme "$t"
     sleep 1.1
   done
+  sleep 0.3
   ipc view closed
-  sleep 0.6
-  for t in island album outline; do
-    ipc theme "$t"
-    sleep 1.3
-  done
-  ipc theme graphite
-  sleep 1
+  sleep 0.7
   stop
 }
 
