@@ -9,7 +9,7 @@ UNITDIR ?= $(PREFIX)/lib/systemd/user
 ICONS ?= $(shell find /usr/share/fonts /usr/local/share/fonts $(HOME)/.local/share/fonts \
            -iname 'MaterialSymbolsRounded*.ttf' 2>/dev/null | head -n1)
 
-SCRIPTS = scripts/notch-art scripts/notch-stats scripts/notch-weather
+SCRIPTS = scripts/notch-art scripts/notch-bars scripts/notch-stats scripts/notch-weather
 
 .PHONY: install uninstall
 

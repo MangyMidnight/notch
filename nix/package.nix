@@ -4,6 +4,7 @@
   writeShellApplication,
   quickshell,
   material-symbols,
+  cava,
   coreutils,
   curl,
   findutils,
@@ -41,6 +42,10 @@ writeShellApplication {
     (tool "notch-art" [
       coreutils
       curl
+    ])
+    (tool "notch-bars" [
+      coreutils
+      cava
     ])
   ];
   text = ''exec quickshell -p "''${NOTCH_QML:-${qml}}" "$@"'';

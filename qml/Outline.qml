@@ -1,4 +1,5 @@
 // The notch itself: flat against the top edge, with flared corners when the theme has them.
+// In the progress fill style a tint of the colour sweeps across it as the song plays.
 import QtQuick
 import QtQuick.Shapes
 
@@ -6,6 +7,7 @@ Item {
     id: root
     property bool floating: false // dragged away from the top: a plain rounded bar
     property var theme
+    property bool filling: true // the progress fill shows; the open notch hides it
     property real radius: 14
     property real e: theme.ear
     property color back: theme.back
@@ -16,32 +18,53 @@ Item {
     readonly property real r: Math.min(radius, height / 2)
     readonly property real i: theme.line.a > 0 ? 0.5 : 0 // keeps the line on whole pixels
 
-    Rectangle {
-        visible: root.floating
-        anchors.fill: parent
-        radius: root.r
-        color: root.back
-        border.color: root.line
-        border.width: root.theme.line.a > 0 ? 1 : 0
-    }
-    Shape {
-        visible: !root.floating
-        anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-
-        ShapePath {
-            fillColor: root.back
-            strokeColor: root.line
-            strokeWidth: root.theme.line.a > 0 ? 1 : -1
-            startX: root.i
-            startY: 0
-            PathArc { x: root.e + root.i; y: root.e; radiusX: root.e; radiusY: root.e }
-            PathLine { x: root.e + root.i; y: root.height - root.r }
-            PathArc { x: root.e + root.r; y: root.height - root.i; radiusX: root.r; radiusY: root.r; direction: PathArc.Counterclockwise }
-            PathLine { x: root.width - root.e - root.r; y: root.height - root.i }
-            PathArc { x: root.width - root.e - root.i; y: root.height - root.r; radiusX: root.r; radiusY: root.r; direction: PathArc.Counterclockwise }
-            PathLine { x: root.width - root.e - root.i; y: root.e }
-            PathArc { x: root.width - root.i; y: 0; radiusX: root.e; radiusY: root.e }
+    // The shape, in one colour and with or without its line.
+    component Body: Item {
+        id: body
+        property color fill
+        property color stroke: "transparent"
+        Rectangle {
+            visible: root.floating
+            width: root.width
+            height: root.height
+            radius: root.r
+            color: body.fill
+            border.color: body.stroke
+            border.width: body.stroke.a > 0 ? 1 : 0
         }
+        Shape {
+            visible: !root.floating
+            width: root.width
+            height: root.height
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                fillColor: body.fill
+                strokeColor: body.stroke
+                strokeWidth: body.stroke.a > 0 ? 1 : -1
+                startX: root.i
+                startY: 0
+                PathArc { x: root.e + root.i; y: root.e; radiusX: root.e; radiusY: root.e }
+                PathLine { x: root.e + root.i; y: root.height - root.r }
+                PathArc { x: root.e + root.r; y: root.height - root.i; radiusX: root.r; radiusY: root.r; direction: PathArc.Counterclockwise }
+                PathLine { x: root.width - root.e - root.r; y: root.height - root.i }
+                PathArc { x: root.width - root.e - root.i; y: root.height - root.r; radiusX: root.r; radiusY: root.r; direction: PathArc.Counterclockwise }
+                PathLine { x: root.width - root.e - root.i; y: root.e }
+                PathArc { x: root.width - root.i; y: 0; radiusX: root.e; radiusY: root.e }
+            }
+        }
+    }
+
+    Body { fill: root.back; stroke: root.line }
+    Item {
+        // as far across as the song has played (a sample in previews when nothing plays)
+        width: root.width * (Info.hasSong ? Info.progress : 0.4)
+        height: root.height
+        clip: true
+        visible: root.theme.fill
+        opacity: root.filling ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 180 } }
+        Behavior on width { NumberAnimation { duration: 900; easing.type: Easing.Linear } }
+        Body { fill: Qt.alpha(root.theme.accent, 0.3) }
     }
 }

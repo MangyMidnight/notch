@@ -166,6 +166,7 @@ ShellRoot {
                 anchors.fill: parent
                 theme: look
                 floating: win.edge > 0
+                filling: !notch.open
                 radius: 14 + 6 * Math.max(0, notch.grow)
             }
             Small {

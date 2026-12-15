@@ -47,7 +47,9 @@ The two icons beside it are made for gaming (hover one to see what it does and w
 |:-:|:-:|
 | <img src="docs/style-graphite.gif" width="320" alt="Graphite style"><br>Graphite | <img src="docs/style-outline.gif" width="320" alt="Outline style"><br>Outline |
 | <img src="docs/style-album.gif" width="320" alt="Graphite style in the album art's colour"><br>Graphite in the album art's colour | <img src="docs/style-island.gif" width="320" alt="Tiny island style"><br>Tiny island |
-| <img src="docs/style-progress.gif" width="320" alt="Progress edge theme"><br>Progress edge | <img src="docs/style-bare.gif" width="320" alt="No shape theme"><br>No shape |
+| <img src="docs/style-progress.gif" width="320" alt="Graphite style with the progress bar"><br>Any style can have the thin progress bar | <img src="docs/style-bare.gif" width="320" alt="No shape theme"><br>No shape |
+
+**Progress fill** washes the notch in its colour from left to right as the song plays.
 
 The colour is one of:
 
@@ -90,7 +92,7 @@ programs.notch = {
 | `NOTCH_AT` | `monitor` | The monitor to start on, by its top left corner: `x,y`. Default: the first one. |
 | `NOTCH_HEADSET`, `NOTCH_MOUSE` | `headset`, `mouse` | Every battery shows by itself. For a device that says it is something else (some Logitech mice claim to be keyboards; `upower -d` shows what each says): part of its name, to show it as a headset or mouse. |
 
-The weather is from [Open-Meteo](https://open-meteo.com), which needs no account. GPU numbers work on Nvidia and AMD cards. Choices made on the notch are kept in `~/.local/state/notch/settings.json`.
+The weather is from [Open-Meteo](https://open-meteo.com), which needs no account. GPU numbers work on Nvidia and AMD cards. The bars move with the sound playing through [cava](https://github.com/karlstav/cava), which comes along on NixOS (on Arch: `pacman -S cava`); without it they move at random. Each bar adjusts to the song, so quiet ones move them as much as loud ones. Choices made on the notch are kept in `~/.local/state/notch/settings.json`.
 
 </details>
 
@@ -113,7 +115,7 @@ If your desktop doesn't start `graphical-session.target` (Hyprland without uwsm,
 
 ```sh
 notch ipc call notch view open      # or picker, or closed
-notch ipc call notch style island   # graphite, outline, bare, progress, island
+notch ipc call notch style island   # graphite, outline, bare, progress (the fill), island
 notch ipc call notch colour album   # system, album, or a colour such as '#4fb3ff'
 notch ipc call notch top true       # stay on top of everything; false to stay behind windows
 notch ipc call notch lock true      # open on a click only
