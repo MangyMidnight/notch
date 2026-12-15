@@ -1,7 +1,8 @@
 """A pretend music player for recording the demo: MPRIS on D-Bus, made-up songs, no sound.
 
-    python3 player.py COVER_DIR
-Next and Previous change the song, as in a real player.
+    python3 player.py COVER_DIR [NAME] [paused]
+NAME is its D-Bus name after org.mpris.MediaPlayer2. (default spotify). Next and Previous
+change the song, as in a real player.
 """
 import asyncio, sys, time
 from dbus_next import Variant
@@ -9,6 +10,8 @@ from dbus_next.aio import MessageBus
 from dbus_next.service import PropertyAccess, ServiceInterface, dbus_property, method
 
 COVERS = sys.argv[1]
+NAME = sys.argv[2] if len(sys.argv) > 2 else "spotify"
+PAUSED = len(sys.argv) > 3 and sys.argv[3] == "paused"
 SONGS = [
     ("Paper Satellites", "Juniper Coast", 214),
     ("Low Tide Radio", "The Quiet Arcade", 187),
@@ -48,10 +51,10 @@ class Root(ServiceInterface):
 class Player(ServiceInterface):
     def __init__(self):
         super().__init__("org.mpris.MediaPlayer2.Player")
-        self.song = 0
-        self.playing = True
+        self.song = 0 if NAME == "spotify" else 1  # a second player starts on another song
+        self.playing = not PAUSED
         self.started = time.monotonic() - 71  # partway through, so the bar is not empty
-        self.paused_at = 0.0
+        self.paused_at = 71.0
         self.volume = 0.7
 
     def position(self):
@@ -184,7 +187,7 @@ async def main():
     bus = await MessageBus().connect()
     bus.export("/org/mpris/MediaPlayer2", Root())
     bus.export("/org/mpris/MediaPlayer2", Player())
-    await bus.request_name("org.mpris.MediaPlayer2.spotify")
+    await bus.request_name(f"org.mpris.MediaPlayer2.{NAME}")
     await asyncio.Future()
 
 

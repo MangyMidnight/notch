@@ -26,12 +26,7 @@ in
       default = "celsius";
       description = "Temperature units for the weather.";
     };
-    player = mkOption {
-      type = types.str;
-      default = "spotify";
-      example = "firefox";
-      description = "The music player to follow: part of its MPRIS name.";
-    };
+    player = optional types.str "spotify" "Follow only this player, by part of its MPRIS name. Null: whichever is playing.";
     font = optional types.str "Inter" "Font of all text. Null: the desktop's own.";
     monitor = optional types.str "0,0" ''Which monitor until it is dragged elsewhere: its top left corner, "x,y".'';
     headset = optional types.str "Arctis" "Part of the headset's model name, for one that reports no device type.";

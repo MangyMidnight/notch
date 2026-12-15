@@ -52,7 +52,9 @@ ShellRoot {
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "notch-drag"
+            // "dock": KWin animates layers with a name it doesn't know like app windows, so
+            // this copy would shrink away on its own after every drop.
+            WlrLayershell.namespace: "dock"
             color: "transparent"
             mask: Region {}
             Item {
@@ -92,7 +94,7 @@ ShellRoot {
         // Closed: above the wallpaper, below every window. Open, and until it has shrunk back: above
         // them all, fullscreen ones too.
         WlrLayershell.layer: notch.open || notch.grow > 0 ? WlrLayer.Overlay : WlrLayer.Bottom
-        WlrLayershell.namespace: "notch"
+        WlrLayershell.namespace: "dock" // see the drag copy above
         color: "transparent"
         implicitWidth: 960
         implicitHeight: 520

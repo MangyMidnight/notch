@@ -37,7 +37,7 @@ Column {
             Label {
                 width: parent.width
                 font.pixelSize: 13
-                text: Info.hasSong ? Info.artist : Info.player ? "Nothing playing" : Info.playerName + " is closed"
+                text: Info.hasSong ? Info.artist : Info.player || !Info.playerName ? "Nothing playing" : Info.playerName + " is closed"
                 color: root.theme.soft
             }
         }
@@ -129,7 +129,7 @@ Column {
         }
     }
     Rectangle {
-        visible: !Info.hasSong
+        visible: !Info.hasSong && (!!Info.player || !!Info.playerName) // nothing to start when following any player
         opacity: reveal.at(1)
         transform: Rise { part: reveal.at(1) }
         width: openLabel.implicitWidth + 28

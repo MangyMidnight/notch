@@ -44,10 +44,28 @@ Singleton {
     }
 
     // ---- song
-    // NOTCH_PLAYER: part of the player's MPRIS name, such as spotify, firefox or mpv.
-    readonly property string wanted: (Quickshell.env("NOTCH_PLAYER") || "spotify").toLowerCase()
-    readonly property string playerName: wanted === "spotify" ? "Spotify" : wanted[0].toUpperCase() + wanted.slice(1)
-    readonly property var player: Mpris.players.values.find(p => p.dbusName.toLowerCase().includes(wanted)) ?? null
+    // NOTCH_PLAYER: follow only this player, by part of its MPRIS name, such as spotify or mpv.
+    // Unset: whichever is playing, staying with the last one while all are paused.
+    readonly property string wanted: (Quickshell.env("NOTCH_PLAYER") || "").toLowerCase()
+    // Chosen by a timer, not a binding: reading players' states inside one makes it loop.
+    property var player: null
+    property string last: "" // the player followed last, by its D-Bus name
+    function choose() {
+        const all = Mpris.players.values.filter(p => !p.dbusName.includes("playerctld")); // a copy of another
+        let next;
+        if (wanted) {
+            next = all.find(p => p.dbusName.toLowerCase().includes(wanted)) ?? null;
+        } else {
+            const before = all.find(p => p.dbusName === last);
+            next = before?.isPlaying ? before
+                 : all.find(p => p.isPlaying) ?? before ?? all.find(p => !!p.trackTitle) ?? all[0] ?? null;
+        }
+        if (next !== player) player = next;
+        if (next) last = next.dbusName;
+    }
+    Timer { interval: 400; running: true; repeat: true; triggeredOnStart: true; onTriggered: info.choose() }
+    // For "Open …" while it is closed: only a player that was asked for by name can be started.
+    readonly property string playerName: !wanted ? "" : wanted === "spotify" ? "Spotify" : wanted[0].toUpperCase() + wanted.slice(1)
     // Not the playback state: Spotify never announces it when it opens paused, so it would stay "stopped".
     readonly property bool hasSong: !!player && !!player.trackTitle
     readonly property bool playing: hasSong && player.isPlaying
