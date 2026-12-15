@@ -109,10 +109,10 @@ ShellRoot {
         WlrLayershell.namespace: "dock" // see the drag copy above
         color: "transparent"
         implicitWidth: 960
-        implicitHeight: 520
+        implicitHeight: 620 // room for the open picker
         mask: Region { item: notch } // the rest lets clicks through to the desktop
 
-        Theme { id: look; name: picker.trying || Info.theme }
+        Theme { id: look; style: picker.tryStyle || Info.style; colour: picker.tryColour || Info.colour; custom: picker.tryCustom || Info.custom }
 
         Item {
             id: notch
@@ -142,7 +142,7 @@ ShellRoot {
                 picking = wide && themes;
                 open = wide;
                 Info.open = wide;
-                if (!picking) picker.trying = "";
+                if (!picking) picker.stopTrying();
             }
 
             HoverHandler { id: hover; onHoveredChanged: hovered ? (leave.stop(), notch.open || Info.pinned || root.dragging || enter.restart()) : (enter.stop(), leave.restart()) }
@@ -209,13 +209,19 @@ ShellRoot {
                 onDone: notch.go(true, false)
             }
         }
-        // For scripts: notch ipc call notch view open|picker|closed; theme NAME; top true|false; lock true|false
+        // For scripts: notch ipc call notch view open|picker|closed; style NAME; colour system|album|#rrggbb;
+        // top true|false; lock true|false. `theme NAME` is the older name for style and colour both.
         IpcHandler {
             target: "notch"
             function view(state: string): void {
                 notch.go(state !== "closed", state === "picker");
             }
-            function theme(name: string): void { Info.theme = name; }
+            function style(name: string): void { Info.pick(name); }
+            function colour(name: string): void { Info.pick(name); }
+            function theme(name: string): void {
+                if (name === "album") Info.pick("graphite");
+                Info.pick(name);
+            }
             function top(on: bool): void { Info.onTop = on; } // e.g. from a game's launch script
             function lock(on: bool): void { Info.pinned = on; }
         }

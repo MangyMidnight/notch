@@ -51,10 +51,12 @@ Item {
                 model: root.theme.bars
                 Rectangle {
                     required property int index
+                    // fewer bars than bands: spread over them, low notes to high
+                    readonly property int band: Math.round(index * 6 / Math.max(1, root.theme.bars - 1))
                     anchors.verticalCenter: parent.verticalCenter
                     width: 3
-                    height: Math.max(3, 16 * Info.bars[index])
-                    Behavior on height { NumberAnimation { duration: 110 } }
+                    height: Math.max(3, 16 * Info.bars[band])
+                    Behavior on height { NumberAnimation { duration: 70 } }
                     radius: 1.5
                     color: root.theme.accent
                 }

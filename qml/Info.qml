@@ -10,7 +10,9 @@ Singleton {
     id: info
 
     // ---- choices, kept in ~/.local/state/notch/settings.json
-    property alias theme: saved.theme
+    property alias style: saved.style // the shape: graphite, outline, bare, progress, island
+    property alias colour: saved.colour // system, album or custom
+    property alias custom: saved.custom // the custom colour, "#rrggbb"
     property alias show: saved.show
     property alias size: saved.size // of the closed notch while no music is open
     property alias pinned: saved.pinned // the lock: opens on a click only, not on hover
@@ -26,17 +28,34 @@ Singleton {
     // One value on purpose: as separate ones, some were lost when several changed at once.
     function setPlace(monitor, centre, edge, up) { saved.position = [monitor, centre, edge, up ? "up" : "down"].join(" "); }
     readonly property real scale: ({ small: 1, medium: 1.35, large: 1.75 })[size] ?? 1
+    readonly property var styles: ["graphite", "outline", "bare", "progress", "island"]
+    // A style's name, a colour's (system, album, custom) or a colour itself ("#rrggbb").
+    // The old one-word themes work too: "album" is graphite in the cover's colour.
+    function pick(name) {
+        name = String(name).trim().toLowerCase();
+        if (/^#[0-9a-f]{6}$/.test(name)) { saved.custom = name; saved.colour = "custom"; }
+        else if (name === "system" || name === "album" || name === "custom") saved.colour = name;
+        else if (styles.includes(name)) saved.style = name;
+    }
     function toggle(id) {
         saved.show = saved.show.includes(id) ? saved.show.filter(x => x !== id) : [...saved.show, id];
     }
     FileView {
+        id: settingsFile
         path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/notch/settings.json"
         blockLoading: true
         printErrors: false
-        onAdapterUpdated: writeAdapter()
+        // Saved a moment later, so changes made together are written once: a second write
+        // while one is under way is dropped, losing what it had.
+        onAdapterUpdated: saveSoon.restart()
+        onLoaded: info.upgrade()
+        onLoadFailed: info.upgrade() // no file yet: the defaults
         JsonAdapter {
             id: saved
-            property string theme: "graphite"
+            property string theme: "" // before style and colour were apart; read once, below
+            property string style: ""
+            property string colour: "system"
+            property string custom: "#b763cb"
             property list<string> show: ["weather"]
             property string size: "medium"
             property bool pinned: false
@@ -44,8 +63,16 @@ Singleton {
             property string position: ""
         }
     }
-    // "headset" and "mouse" were the choices before every battery was shown.
-    Component.onCompleted: {
+    Timer { id: saveSoon; interval: 50; onTriggered: settingsFile.writeAdapter() }
+    // Old settings, brought up to date once the file has been read (not on start: it may not be read yet).
+    function upgrade() {
+        // One theme used to be both: "album" and "island" took the cover's colour.
+        if (!saved.style) {
+            const old = saved.theme;
+            saved.colour = old === "album" || old === "island" ? "album" : "system";
+            saved.style = styles.includes(old) ? old : "graphite";
+        }
+        // "headset" and "mouse" were the choices before every battery was shown.
         if (saved.show.some(x => x === "headset" || x === "mouse"))
             saved.show = [...saved.show.filter(x => x !== "headset" && x !== "mouse"), "batteries"];
     }
@@ -154,15 +181,102 @@ Singleton {
         return Qt.hsla(Math.max(0, tint.hslHue), Math.min(most, tint.hslSaturation), lightness, 1);
     }
 
-    // Bars: random, not the real sound. A slow timer keeps this from costing anything.
-    property var bars: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
+    // ---- the desktop's own colours, for the "system" colour
+    // KDE keeps its colour scheme in kdeglobals, watched so a change shows straight away.
+    // Without it, GNOME's accent (47 and later) is asked for by name. Null: nothing found.
+    property var desk: null
+    FileView {
+        id: kdeglobals
+        path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/kdeglobals"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: info.desk = info.readKde(text())
+        onLoadFailed: gnome.running = true
+    }
+    function readKde(text) {
+        const ini = {};
+        let section = "";
+        for (const raw of text.split("\n")) {
+            const line = raw.trim();
+            if (line.startsWith("[")) section = line.slice(1, line.indexOf("]"));
+            else if (line.includes("=")) {
+                const at = line.indexOf("=");
+                if (!ini[section]) ini[section] = {};
+                ini[section][line.slice(0, at).trim()] = line.slice(at + 1).trim();
+            }
+        }
+        const rgb = (sec, key) => {
+            const v = (ini[sec]?.[key] ?? "").split(",").map(Number);
+            return v.length >= 3 && v.slice(0, 3).every(n => n >= 0 && n <= 255) ? Qt.rgba(v[0] / 255, v[1] / 255, v[2] / 255, 1) : null;
+        };
+        // DecorationFocus is the accent as KDE draws it on dark views: lighter, easier to read.
+        const deep = rgb("General", "AccentColor") ?? rgb("Colors:Selection", "BackgroundNormal");
+        const accent = rgb("Colors:View", "DecorationFocus") ?? deep;
+        if (!accent) return null;
+        return { accent: accent, deep: deep ?? accent, back: rgb("Colors:Window", "BackgroundNormal"), text: rgb("Colors:Window", "ForegroundNormal"),
+                 soft: rgb("Colors:Window", "ForegroundInactive") };
+    }
+    // libadwaita's accents, by the names GNOME stores.
+    readonly property var gnomeAccents: ({ blue: "#3584e4", teal: "#2190a4", green: "#3a944a", yellow: "#c88800",
+        orange: "#ed5b00", red: "#e62d42", pink: "#d56199", purple: "#9141ac", slate: "#6f8396" })
+    Process {
+        id: gnome
+        command: ["gsettings", "get", "org.gnome.desktop.interface", "accent-color"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const c = info.gnomeAccents[text.trim().replace(/'/g, "")];
+                if (c) info.desk = { accent: Qt.lighter(c, 1.25), deep: Qt.color(c), back: null, text: null, soft: null };
+            }
+        }
+    }
+    // GNOME has nothing to watch, so it is asked again now and then while that colour is in use.
     Timer {
-        running: info.playing
+        running: info.colour === "system" && !kdeglobals.loaded
+        interval: 30000
+        repeat: true
+        onTriggered: gnome.running = true
+    }
+
+    // Bars: the sound playing, seven bands from low notes to high, from notch-bars (cava).
+    // Each band is measured between its own usual level and its loudest of the last few seconds,
+    // so a steady bass line doesn't pin its bar, the treble moves as much as the bass, and quiet
+    // songs as much as loud ones. Without cava they move at random.
+    property var bars: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
+    property bool hearing: true // false once notch-bars could not start: no cava
+    property bool heard: false // a frame came since notch-bars last started
+    property var peaks: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
+    property var floors: [0, 0, 0, 0, 0, 0, 0]
+    function hear(line) {
+        const v = line.split(";").filter(x => x !== "").map(Number);
+        if (v.length < 7) return;
+        heard = true;
+        const out = [];
+        for (let i = 0; i < 7; i++) {
+            const x = v[i] / 100;
+            // the usual level drops at once and rises slowly; a loud moment fades in a few seconds
+            floors[i] = x < floors[i] ? x : floors[i] + (x - floors[i]) * 0.015;
+            peaks[i] = Math.max(x, floors[i] + (peaks[i] - floors[i]) * 0.985);
+            const n = (x - floors[i]) / Math.max(peaks[i] - floors[i], 0.1); // 0.1: near-silence stays calm
+            out.push(0.12 + 0.88 * Math.pow(Math.max(0, Math.min(1, n)), 0.9));
+        }
+        bars = out;
+    }
+    Process {
+        command: ["notch-bars"]
+        running: info.playing && info.hearing
+        onRunningChanged: if (running) info.heard = false
+        stdout: SplitParser { onRead: line => info.hear(line) }
+        // Ended by itself before a single frame: cava is missing or cannot listen.
+        onExited: if (!info.heard && info.playing) info.hearing = false
+    }
+    Timer {
+        running: info.playing && !info.hearing
         interval: 110
         repeat: true
         onTriggered: info.bars = info.bars.map(v => v * 0.45 + (0.2 + Math.random() * 0.8) * 0.55)
-        onRunningChanged: if (!running) info.bars = info.bars.map(() => 0.2)
     }
+    onPlayingChanged: if (!playing) bars = bars.map(() => 0.2)
 
     // ---- weather
     property var weather: null

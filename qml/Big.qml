@@ -27,6 +27,7 @@ Column {
         width: parent.width
         height: 22
         opacity: reveal.at(0)
+        z: 1 // the tip hangs over the song below
         Row {
             id: tools
             anchors.horizontalCenter: parent.horizontalCenter
@@ -47,7 +48,7 @@ Column {
             }
             RoundButton { id: themeButton; icon: "tune"; size: 22; iconColor: Qt.alpha(root.theme.soft, 0.6); onClicked: root.pickTheme() }
         }
-        // What the icon under the mouse does, beside the icons, in the theme's colours.
+        // What the icon under the mouse does, just under it, in the theme's colours.
         Rectangle {
             id: tip
             readonly property Item over: topButton.hovered ? topButton : lockButton.hovered ? lockButton
@@ -64,7 +65,10 @@ Column {
             opacity: over && ready ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
-            anchors { left: tools.right; leftMargin: 6; verticalCenter: tools.verticalCenter }
+            // centred under the icon, kept inside the notch; slides along from one icon to the next
+            x: Math.max(0, Math.min(bar.width - width, tools.x + at.x + at.width / 2 - width / 2))
+            y: bar.height + 4
+            Behavior on x { enabled: tip.opacity > 0; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             width: tipRow.implicitWidth + 16
             height: 22
             radius: 11

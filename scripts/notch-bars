@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# The sound playing, for the notch's bars: one line per frame, seven numbers from 0 to 100
+# (low notes first), from cava. cava adjusts its sensitivity as it goes, so quiet songs move
+# the bars as much as loud ones.
+set -euo pipefail
+dir=${XDG_RUNTIME_DIR:?}/notch
+mkdir -p "$dir"
+conf=$dir/cava.conf
+cat >"$conf" <<'EOF'
+[general]
+bars = 7
+framerate = 30
+autosens = 1
+lower_cutoff_freq = 40
+higher_cutoff_freq = 10000
+
+[output]
+method = raw
+raw_target = /dev/stdout
+data_format = ascii
+ascii_max_range = 100
+bar_delimiter = 59
+frame_delimiter = 10
+channels = mono
+mono_option = average
+
+[smoothing]
+noise_reduction = 55
+EOF
+exec cava -p "$conf"
