@@ -1,8 +1,8 @@
 """A pretend music player for recording the demo: MPRIS on D-Bus, made-up songs, no sound.
 
-    python3 player.py COVER_DIR [NAME] [paused]
+    python3 player.py COVER_DIR [NAME] [paused] [video]
 NAME is its D-Bus name after org.mpris.MediaPlayer2. (default spotify). Next and Previous
-change the song, as in a real player.
+change the song, as in a real player. A video has no album, like a YouTube video in a browser.
 """
 import asyncio, sys, time
 from dbus_next import Variant
@@ -11,11 +11,12 @@ from dbus_next.service import PropertyAccess, ServiceInterface, dbus_property, m
 
 COVERS = sys.argv[1]
 NAME = sys.argv[2] if len(sys.argv) > 2 else "spotify"
-PAUSED = len(sys.argv) > 3 and sys.argv[3] == "paused"
+PAUSED = "paused" in sys.argv[3:]
+VIDEO = "video" in sys.argv[3:]
 SONGS = [
-    ("Paper Satellites", "Juniper Coast", 214),
-    ("Low Tide Radio", "The Quiet Arcade", 187),
-    ("Greenhouse Summer", "Mira Vale", 242),
+    ("Paper Satellites", "Juniper Coast", "Orbits", 214),
+    ("Low Tide Radio", "The Quiet Arcade", "Static Bloom", 187),
+    ("Greenhouse Summer", "Mira Vale", "Glasswork", 242),
 ]
 
 
@@ -51,7 +52,7 @@ class Root(ServiceInterface):
 class Player(ServiceInterface):
     def __init__(self):
         super().__init__("org.mpris.MediaPlayer2.Player")
-        self.song = 0 if NAME == "spotify" else 1  # a second player starts on another song
+        self.song = 0 if NAME == "spotify" else 2 if VIDEO else 1  # each starts on its own song
         self.playing = not PAUSED
         self.started = time.monotonic() - 71  # partway through, so the bar is not empty
         self.paused_at = 71.0
@@ -61,14 +62,14 @@ class Player(ServiceInterface):
         return self.paused_at if not self.playing else time.monotonic() - self.started
 
     def metadata(self):
-        title, artist, length = SONGS[self.song]
-        return {
+        title, artist, album, length = SONGS[self.song]
+        return {"xesam:album": Variant("s", "" if VIDEO else album), **{
             "mpris:trackid": Variant("o", f"/demo/track/{self.song}"),
             "mpris:length": Variant("x", length * 1_000_000),
             "mpris:artUrl": Variant("s", f"file://{COVERS}/cover{self.song + 1}.png"),
             "xesam:title": Variant("s", title),
             "xesam:artist": Variant("as", [artist]),
-        }
+        }}
 
     def changed(self, *names):
         values = {"Metadata": self.metadata(), "PlaybackStatus": self.PlaybackStatus, "Volume": self.volume}

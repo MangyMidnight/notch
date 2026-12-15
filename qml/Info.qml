@@ -45,13 +45,21 @@ Singleton {
 
     // ---- song
     // NOTCH_PLAYER: follow only this player, by part of its MPRIS name, such as spotify or mpv.
-    // Unset: whichever is playing, staying with the last one while all are paused.
+    // Unset: whichever music is playing, staying with the last player while all are paused.
     readonly property string wanted: (Quickshell.env("NOTCH_PLAYER") || "").toLowerCase()
     // Chosen by a timer, not a binding: reading players' states inside one makes it loop.
     property var player: null
     property string last: "" // the player followed last, by its D-Bus name
+    // Browsers play videos too: one counts only while its tab plays music, which sites such as
+    // YouTube Music and Spotify's web player tell by giving the track an album.
+    readonly property var browsers: ["chrom", "firefox", "brave", "vivaldi", "edge", "opera", "librewolf",
+        "zen", "floorp", "waterfox", "epiphany", "falkon", "qutebrowser", "browser-integration"]
+    function isMusic(p) {
+        const name = (p.dbusName + " " + p.identity).toLowerCase();
+        return !browsers.some(b => name.includes(b)) || !!p.trackAlbum;
+    }
     function choose() {
-        const all = Mpris.players.values.filter(p => !p.dbusName.includes("playerctld")); // a copy of another
+        const all = Mpris.players.values.filter(p => !p.dbusName.includes("playerctld") && (wanted || isMusic(p))); // playerctld: a copy of another
         let next;
         if (wanted) {
             next = all.find(p => p.dbusName.toLowerCase().includes(wanted)) ?? null;

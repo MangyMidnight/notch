@@ -8,7 +8,7 @@
 
 </div>
 
-It stays behind your windows until you hover over it. Then it opens on top of everything, with the song that's playing (in Spotify, your browser or any other player; it follows whichever is playing), player controls, the weather, CPU and GPU temperatures, and your headset and mouse batteries.
+It stays behind your windows until you hover over it. Then it opens on top of everything, with the song that's playing (from Spotify, any other music app, or music sites like YouTube Music in your browser; it follows whichever is playing and skips videos), player controls, the weather, CPU and GPU temperatures, and your headset and mouse batteries.
 
 ## Install
 
@@ -77,7 +77,7 @@ programs.notch = {
 |---|---|---|
 | `NOTCH_LAT`, `NOTCH_LON` | `latitude`, `longitude` | Where the weather is for. Unset, there is no weather. |
 | `NOTCH_UNITS` | `units` | `celsius` (default) or `fahrenheit` |
-| `NOTCH_PLAYER` | `player` | Follow only this player, by part of its MPRIS name, such as `spotify`. Default: whichever is playing. |
+| `NOTCH_PLAYER` | `player` | Follow only this player, by part of its MPRIS name, such as `spotify`. Default: whichever music is playing; browser videos are skipped. |
 | `NOTCH_FONT` | `font` | Font of all text. Default: your desktop's font. |
 | `NOTCH_AT` | `monitor` | The monitor to start on, by its top left corner: `x,y`. Default: the first one. |
 | `NOTCH_HEADSET`, `NOTCH_MOUSE` | `headset`, `mouse` | For a device that doesn't say what it is: part of its name, as `upower -d` shows it. |
