@@ -21,7 +21,7 @@ if [[ ${1:-} != --inside ]]; then
 output HEADLESS-1 resolution 2560x1440 scale 2 bg $work/wall.png fill
 default_border none
 seat seat0 hide_cursor 1
-exec bash "$0" --inside "$work" "$notch" ${*:-hero styles}
+exec bash "$0" --inside "$work" "$notch" ${*:-hero styles colours customize}
 EOF
   unset WAYLAND_DISPLAY DISPLAY SWAYSOCK
   WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
@@ -44,6 +44,26 @@ log=$work/inside.log
 exec >>"$log" 2>&1
 
 export XDG_STATE_HOME=$work/state NOTCH_FONT="Segoe UI" NOTCH_LAT=40.71 NOTCH_LON=-74.01 NOTCH_UNITS=fahrenheit
+# Its own config, so "System" colours are the same wherever this runs: a dark KDE scheme with a
+# purple accent.
+export XDG_CONFIG_HOME=$work/config
+mkdir -p "$XDG_CONFIG_HOME"
+cat >"$XDG_CONFIG_HOME/kdeglobals" <<'KDE'
+[General]
+AccentColor=142,58,167
+
+[Colors:View]
+DecorationFocus=183,99,203
+
+[Colors:Window]
+BackgroundNormal=30,30,30
+ForegroundNormal=232,232,232
+ForegroundInactive=150,150,150
+KDE
+# No sound here: the bars dance to a made-up beat.
+export NOTCH_BARS="python3 $here/bars.py"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_STATE_HOME/notch"
+echo '{"style":"graphite","colour":"system","size":"small","show":["weather","cpu"]}' >"$XDG_STATE_HOME/notch/settings.json"
 # Batteries are the real ones of this PC. This mouse's receiver says it is a keyboard.
 export NOTCH_MOUSE=${NOTCH_MOUSE:-PRO X}
 python3 "$here/player.py" "$work" &
@@ -71,7 +91,8 @@ stop() {
 }
 
 scene_hero() {
-  ipc theme graphite
+  ipc style graphite
+  ipc colour system
   sleep 1
   record hero 640 370
   sleep 1
@@ -84,17 +105,54 @@ scene_hero() {
   stop
 }
 
-# One short loop of the closed notch per theme, for the grid in the README.
+# One short loop of the closed notch per style, for the grid in the README.
 scene_styles() {
   ipc view closed
-  for t in graphite outline bare album progress island; do
-    ipc theme "$t"
+  ipc colour system
+  for t in graphite outline bare progress island; do
+    ipc style "$t"
     sleep 0.6
     record "style-$t" 400 48
     sleep 2
     stop
   done
-  ipc theme graphite
+  ipc style graphite
+}
+
+# The colour changing on the closed notch: system, the album's, then a few custom ones.
+scene_colours() {
+  ipc view closed
+  ipc style graphite
+  ipc colour system
+  sleep 0.6
+  record colours 400 48
+  for c in album '#4fb3ff' '#ff9f5a' '#5fd38d' system; do
+    sleep 1.1
+    ipc colour "$c"
+  done
+  sleep 1.1
+  stop
+}
+
+# The customize menu, its colour and style changing while it is open.
+scene_customize() {
+  ipc style graphite
+  ipc colour system
+  ipc view picker
+  sleep 1.5
+  record customize 460 720
+  sleep 1.2
+  ipc colour album
+  sleep 1.2
+  ipc colour '#4fb3ff'
+  sleep 1.2
+  ipc style progress
+  sleep 1.2
+  ipc style graphite
+  ipc colour system
+  sleep 1.2
+  stop
+  ipc view closed
 }
 
 for s in "$@"; do "scene_$s"; done

@@ -8,7 +8,7 @@ Item {
     property bool ownCover: true // the real notch draws one that grows as it opens
     property bool sample: false // previews need something to show when no music is open
     readonly property bool song: Info.hasSong || sample
-    readonly property real k: song ? 1 : Info.scale // easier to hit when there is no song to show
+    readonly property real k: sample ? 1 : Info.scale // the chosen size; previews stay small to fit their tiles
     implicitWidth: row.implicitWidth + 28 * k + theme.ear * 2
     implicitHeight: Math.round(36 * k)
 
@@ -16,9 +16,10 @@ Item {
         id: row
         anchors.centerIn: parent
         height: parent.height
-        spacing: root.song ? 9 : 14 * root.k
+        spacing: (root.song ? 9 : 14) * root.k
 
         Cover {
+            size: 22 * root.k
             visible: root.song && root.theme.cover
             opacity: root.ownCover ? 1 : 0
             anchors.verticalCenter: parent.verticalCenter
@@ -26,17 +27,19 @@ Item {
         Row {
             visible: root.song && root.theme.words
             height: parent.height
-            spacing: 5
+            spacing: 5 * root.k
             Label {
                 id: title
                 height: parent.height
-                width: Math.min(implicitWidth, root.textWidth * (root.sample ? 1 : 0.65))
+                font.pixelSize: Math.round(12 * root.k)
+                width: Math.min(implicitWidth, root.textWidth * root.k * (root.sample ? 1 : 0.65))
                 text: Info.hasSong ? Info.title : "Song title"
                 color: root.theme.text
             }
             Label {
                 height: parent.height
-                width: Math.min(implicitWidth, root.textWidth - title.width)
+                font.pixelSize: Math.round(12 * root.k)
+                width: Math.min(implicitWidth, root.textWidth * root.k - title.width)
                 visible: text !== "" && !root.sample
                 text: Info.artist ? "· " + Info.artist : ""
                 color: root.theme.soft
@@ -45,8 +48,8 @@ Item {
         Row {
             visible: root.song && root.theme.bars > 0
             anchors.verticalCenter: parent.verticalCenter
-            height: 16
-            spacing: 2
+            height: 16 * root.k
+            spacing: 2 * root.k
             Repeater {
                 model: root.theme.bars
                 Rectangle {
@@ -54,10 +57,10 @@ Item {
                     // fewer bars than bands: spread over them, low notes to high
                     readonly property int band: Math.round(index * 6 / Math.max(1, root.theme.bars - 1))
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 3
-                    height: Math.max(3, 16 * Info.bars[band])
+                    width: 3 * root.k
+                    height: Math.max(3, 16 * root.k * Info.bars[band])
                     Behavior on height { NumberAnimation { duration: 70 } }
-                    radius: 1.5
+                    radius: width / 2
                     color: root.theme.accent
                 }
             }
@@ -66,7 +69,7 @@ Item {
             visible: root.song && chips.count > 0
             anchors.verticalCenter: parent.verticalCenter
             width: 1
-            height: 14
+            height: 14 * root.k
             color: "#40ffffff"
         }
         Repeater {

@@ -8,7 +8,7 @@
 
 </div>
 
-It stays behind your windows until you hover over it. Then it opens on top of everything, with the song that's playing (from Spotify, any other music app, or music sites like YouTube Music in your browser; it follows whichever is playing and skips videos), player controls, the weather, CPU and GPU temperatures, and the batteries of your wireless devices: headset, mouse, controller, phone and more, found by themselves.
+It stays behind your windows until you hover over it. Then it opens on top of everything, with the song that's playing (from Spotify, any other music app, or music sites like YouTube Music in your browser; it follows whichever is playing and skips videos) and bars that move with it, player controls, the weather, CPU and GPU temperatures, and the batteries of your wireless devices: headset, mouse, controller, phone and more, found by themselves.
 
 ## Install
 
@@ -37,19 +37,21 @@ That's it. Move your mouse to the top of the screen.
 
 > Needs a Wayland desktop: KDE Plasma, Hyprland, Sway, niri and most others work. GNOME and X11 don't.
 
-## Styles
+## Styles and colours
 
-Pick a style, the notch's shape, with the customize button at the top of the open notch, and a colour for it apart from that. Both change right away. The same menu sets the notch's size and what it shows while closed: the time, the date, the weather, the CPU's and the GPU's temperatures, each battery by itself, or a thin song progress bar along its bottom edge. Each choice shows its value right now, and a small copy of the closed notch shows how it will look. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
+Pick a style, the notch's shape, with the customize button at the top of the open notch, and a colour for it apart from that. Both change right away, and hovering one tries it on first. The same menu sets the closed notch's size (small, medium or large) and what it shows: the time, the date, the weather, the CPU's and the GPU's temperatures, each battery by itself, or a thin song progress bar along its bottom edge. Each choice shows its value right now, and a small copy of the closed notch shows how it will look. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
+
+<div align="center"><img src="docs/customize.gif" width="460" alt="The customize menu: styles, colours, size and what the closed notch shows, changing the colour and style"></div>
 
 The two icons beside it are made for gaming (hover one to see what it does and whether it's on): **stay on top** keeps the closed notch above everything, full-screen games too, and the **lock** makes it open only when you click it, so it doesn't pop open while your mouse is near the top.
 
 | | |
 |:-:|:-:|
 | <img src="docs/style-graphite.gif" width="320" alt="Graphite style"><br>Graphite | <img src="docs/style-outline.gif" width="320" alt="Outline style"><br>Outline |
-| <img src="docs/style-album.gif" width="320" alt="Graphite style in the album art's colour"><br>Graphite in the album art's colour | <img src="docs/style-island.gif" width="320" alt="Tiny island style"><br>Tiny island |
-| <img src="docs/style-progress.gif" width="320" alt="Graphite style with the progress bar"><br>Any style can have the thin progress bar | <img src="docs/style-bare.gif" width="320" alt="No shape theme"><br>No shape |
+| <img src="docs/style-progress.gif" width="320" alt="Progress fill style"><br>Progress fill: its colour sweeps across as the song plays | <img src="docs/style-bare.gif" width="320" alt="No shape style"><br>No shape |
+| <img src="docs/style-island.gif" width="320" alt="Tiny island style"><br>Tiny island | |
 
-**Progress fill** washes the notch in its colour from left to right as the song plays.
+<div align="center"><img src="docs/colours.gif" width="320" alt="The closed notch changing colour: system, album art, then custom colours"></div>
 
 The colour is one of:
 
@@ -99,7 +101,7 @@ The weather is from [Open-Meteo](https://open-meteo.com), which needs no account
 <details>
 <summary>Other distributions</summary>
 
-Install Quickshell, the Material Symbols Rounded font, `curl`, `jq` and `gawk`, then:
+Install Quickshell, the Material Symbols Rounded font, `curl`, `jq` and `gawk` (and `cava`, for bars that follow the music), then:
 
 ```sh
 sudo make install PREFIX=/usr

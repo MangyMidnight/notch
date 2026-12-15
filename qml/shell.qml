@@ -187,9 +187,10 @@ ShellRoot {
                 visible: Info.hasSong && opacity > 0
                 opacity: notch.picking ? 0 : look.cover ? 1 : Math.min(1, notch.grow)
                 Behavior on opacity { NumberAnimation { duration: 150 } }
-                x: look.ear + 14 + 2 * notch.grow + inset
-                y: small.y + 7 + (9 + big.lead) * notch.grow
-                size: 22 + 38 * notch.grow
+                // from its place in the closed notch, at the chosen size, to the same place as before when open
+                x: look.ear + 14 * small.k + (16 - 14 * small.k) * notch.grow + inset
+                y: small.y + 7 * small.k + (16 + big.lead - 7 * small.k) * notch.grow
+                size: 22 * small.k + (60 - 22 * small.k) * notch.grow
             }
             Big {
                 id: big

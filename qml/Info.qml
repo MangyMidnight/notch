@@ -14,7 +14,7 @@ Singleton {
     property alias colour: saved.colour // system, album or custom
     property alias custom: saved.custom // the custom colour, "#rrggbb"
     property alias show: saved.show
-    property alias size: saved.size // of the closed notch while no music is open
+    property alias size: saved.size // of the closed notch: small, medium or large
     property alias pinned: saved.pinned // the lock: opens on a click only, not on hover
     property alias onTop: saved.onTop // closed, too, it stays above every window, full-screen games too
     // Where it was dragged to. `edge` is its top, or its bottom when `up` (it then opens
@@ -66,7 +66,7 @@ Singleton {
             property string colour: "system"
             property string custom: "#b763cb"
             property list<string> show: ["weather"]
-            property string size: "medium"
+            property string size: "small"
             property bool pinned: false
             property bool onTop: false
             property string position: ""
@@ -275,7 +275,8 @@ Singleton {
         bars = out;
     }
     Process {
-        command: ["notch-bars"]
+        // NOTCH_BARS: another command giving the same lines; the GIFs' recorder makes up a beat with it.
+        command: (Quickshell.env("NOTCH_BARS") || "notch-bars").split(" ")
         running: info.playing && info.hearing
         onRunningChanged: if (running) info.heard = false
         stdout: SplitParser { onRead: line => info.hear(line) }

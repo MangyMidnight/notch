@@ -137,7 +137,7 @@ Column {
         width: parent.width
         height: 28
         opacity: reveal.at(7)
-        Heading { anchors.verticalCenter: parent.verticalCenter; text: "Size when no music is open" }
+        Heading { anchors.verticalCenter: parent.verticalCenter; text: "Size when closed" }
         Row {
             anchors.right: parent.right
             spacing: 6
