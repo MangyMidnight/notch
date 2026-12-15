@@ -213,49 +213,49 @@ Column {
         }
     }
 
-    Rectangle { width: parent.width; height: 1; color: "#24ffffff"; opacity: reveal.at(2) }
-
-    component Fact: Row {
-        id: fact
-        property string icon
-        property string head
-        property string note
-        property bool warn: false
-        property int order: 0
-        opacity: reveal.at(order)
-        transform: Rise { part: reveal.at(fact.order) }
-        width: (root.width - 16) / 3
-        height: 36
-        spacing: 8
-        Icon { anchors.verticalCenter: parent.verticalCenter; size: 20; text: fact.icon; color: fact.warn ? root.theme.warn : root.theme.accent }
-        Column {
-            anchors.verticalCenter: parent.verticalCenter
-            Label { text: fact.head; font.pixelSize: 13; color: fact.warn ? root.theme.warn : root.theme.text }
-            Label { text: fact.note; font.pixelSize: 11; color: root.theme.soft }
-        }
-    }
-    Grid {
-        columns: 3
-        columnSpacing: 8
-        rowSpacing: 8
-        Fact { order: 2; icon: Info.weatherIcon; head: Info.degrees(Info.weather?.temp); note: Info.weatherWord }
-        Fact { order: 3; icon: "device_thermostat"; head: Info.degrees(Info.weather?.high) + " / " + Info.degrees(Info.weather?.low); note: "High / low" }
-        Fact { order: 4; icon: "water_drop"; head: Info.weather ? (Info.weather.rain ?? 0) + "%" : "–"; note: "Rain today" }
-        Fact { order: 3; icon: "memory"; head: Info.heat(1, true); note: "CPU " + Info.unit(0, "%") }
-        Fact { order: 4; icon: "developer_board"; head: Info.heat(4, true); note: "GPU " + Info.unit(3, "%") }
-        Fact { order: 5; icon: "storage"; head: Info.unit(2, "%"); note: "Memory" }
+    // ---- at a glance: three to a row, each item stacked (icon, value, what it is) and centred, so
+    // a row of any length centres as it should. A last row that isn't full is centred as a group;
+    // the date alone on it has the room for its long form, "Tuesday, December 15".
+    readonly property var facts: Info.openKeys.split("\n").filter(k => Info.showsOpen(k))
+    Rectangle { visible: root.facts.length > 0; width: parent.width; height: 1; color: "#24ffffff"; opacity: reveal.at(2) }
+    Item {
+        id: factGrid
+        readonly property int n: root.facts.length
+        readonly property int rows: Math.ceil(n / 3)
+        readonly property real cell: (width - 16) / 3
+        readonly property int tall: 52 // a stacked item
+        readonly property int gap: 14
+        visible: n > 0
+        width: parent.width
+        height: rows * tall + Math.max(0, rows - 1) * gap
         Repeater {
-            model: Info.batteries
-            Fact {
-                required property var modelData
+            model: root.facts
+            Item {
+                id: fact
+                required property string modelData
                 required property int index
-                order: 4 + Math.min(index, 3)
-                icon: modelData.icon
-                head: modelData.percent + "%"
-                note: modelData.charging ? modelData.name + ", charging" : modelData.name
-                warn: Info.low(modelData)
+                readonly property var info: Info.fact(modelData)
+                readonly property int row: Math.floor(index / 3)
+                readonly property int col: index % 3
+                readonly property int inRow: Math.min(3, factGrid.n - row * 3) // three, or what the last row has
+                readonly property bool longDate: modelData === "date" && inRow === 1
+                readonly property color tint: info.warn ? root.theme.warn : root.theme.accent
+                // Rows come in one after another, each from the left.
+                readonly property int order: 2 + row + col
+                opacity: reveal.at(order)
+                transform: Rise { part: reveal.at(fact.order) }
+                x: longDate ? 0 : (factGrid.width - inRow * factGrid.cell - (inRow - 1) * 8) / 2 + col * (factGrid.cell + 8)
+                y: row * (factGrid.tall + factGrid.gap)
+                width: longDate ? factGrid.width : factGrid.cell
+                height: factGrid.tall
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 2
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 20; text: fact.info.icon; color: fact.tint }
+                    Label { anchors.horizontalCenter: parent.horizontalCenter; text: fact.longDate ? Info.longDate : fact.info.head; font.pixelSize: 13; color: fact.info.warn ? root.theme.warn : root.theme.text }
+                    Label { visible: !fact.longDate; anchors.horizontalCenter: parent.horizontalCenter; text: fact.info.note; font.pixelSize: 11; color: root.theme.soft }
+                }
             }
         }
-        Fact { order: 6; icon: "calendar_today"; head: Info.dayMonth; note: Info.weekday }
     }
 }
