@@ -37,28 +37,6 @@ That's it. Move your mouse to the top of the screen.
 
 > Needs a Wayland desktop: KDE Plasma, Hyprland, Sway, niri and most others work. GNOME and X11 don't.
 
-## Styles and colours
-
-Pick a style, the notch's shape, with the customize button at the top of the open notch, and a colour for it apart from that. Both change right away, and hovering one tries it on first. The same menu sets the closed notch's size (small, medium or large) and what it shows: the time, the date, the weather, the CPU's and the GPU's temperatures, each battery by itself, or a thin song progress bar along its bottom edge. Each choice shows its value right now, and a small copy of the closed notch shows how it will look. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
-
-<div align="center"><img src="docs/customize.gif" width="460" alt="The customize menu: styles, colours, size and what the closed notch shows, changing the colour and style"></div>
-
-The two icons beside it are made for gaming (hover one to see what it does and whether it's on): **stay on top** keeps the closed notch above everything, full-screen games too, and the **lock** makes it open only when you click it, so it doesn't pop open while your mouse is near the top.
-
-| | |
-|:-:|:-:|
-| <img src="docs/style-graphite.gif" width="320" alt="Graphite style"><br>Graphite | <img src="docs/style-outline.gif" width="320" alt="Outline style"><br>Outline |
-| <img src="docs/style-progress.gif" width="320" alt="Progress fill style"><br>Progress fill: its colour sweeps across as the song plays | <img src="docs/style-bare.gif" width="320" alt="No shape style"><br>No shape |
-| <img src="docs/style-island.gif" width="320" alt="Tiny island style"><br>Tiny island | |
-
-<div align="center"><img src="docs/colours.gif" width="320" alt="The closed notch changing colour: system, album art, then custom colours"></div>
-
-The colour is one of:
-
-- **System** (the default) follows your desktop: KDE's colour scheme (its accent, and its background and text while the scheme is dark), or GNOME's accent colour. Change it in the desktop's settings and the notch changes with it.
-- **Album art** takes its colour from the cover of the song playing.
-- **Custom**: one from a row of the most popular colours.
-
 ## Weather and other settings
 
 Set where you are for the weather. Everything else is optional.

@@ -100,9 +100,16 @@ Singleton {
     // YouTube Music and Spotify's web player tell by giving the track an album.
     readonly property var browsers: ["chrom", "firefox", "brave", "vivaldi", "edge", "opera", "librewolf",
         "zen", "floorp", "waterfox", "epiphany", "falkon", "qutebrowser", "browser-integration"]
+    // Image viewers announce their slideshows as players: a picture or clip is never a song.
+    readonly property var viewers: ["gwenview", "eog", "loupe", "shotwell", "nomacs", "qimgv"]
     function isMusic(p) {
         const name = (p.dbusName + " " + p.identity).toLowerCase();
+        if (viewers.some(v => name.includes(v))) return false;
         return !browsers.some(b => name.includes(b)) || !!p.trackAlbum;
+    }
+    // Playing, then paused, then stopped with a track, then nothing to show.
+    function rank(p) {
+        return p.isPlaying ? 3 : p.playbackState === MprisPlaybackState.Paused ? 2 : p.trackTitle ? 1 : 0;
     }
     function choose() {
         const all = Mpris.players.values.filter(p => !p.dbusName.includes("playerctld") && (wanted || isMusic(p))); // playerctld: a copy of another
@@ -110,9 +117,10 @@ Singleton {
         if (wanted) {
             next = all.find(p => p.dbusName.toLowerCase().includes(wanted)) ?? null;
         } else {
-            const before = all.find(p => p.dbusName === last);
-            next = before?.isPlaying ? before
-                 : all.find(p => p.isPlaying) ?? before ?? all.find(p => !!p.trackTitle) ?? all[0] ?? null;
+            // The best ranked; on a tie, the one followed last, so pausing doesn't switch players.
+            next = null;
+            for (const p of all)
+                if (!next || rank(p) > rank(next) || (rank(p) === rank(next) && p.dbusName === last)) next = p;
         }
         if (next !== player) player = next;
         if (next) last = next.dbusName;
