@@ -10,7 +10,7 @@ Singleton {
     id: info
 
     // ---- choices: each notch has its own (Choices.qml), kept in ~/.local/state/notch/settings.json as
-    // { "notches": [ { style, colour, custom, show, size, pinned, onTop, position, output }, ... ] }.
+    // { "notches": [ { style, colour, custom, show, hide, size, pinned, onTop, position, output }, ... ] }.
     // The first notch's are also written at the top level, where they were before there could be
     // several notches, so an older notch started again still finds its look. The players' rules
     // ("sources", below) are kept beside them, once for all notches.
@@ -20,6 +20,10 @@ Singleton {
     property bool ready: false // read: from now on changes are saved
     // No settings file yet: the notch has never run here, so it opens once by itself to be seen.
     property bool firstRun: false
+    // What the open notch can show below the song, in its order; each notch shows those it doesn't
+    // hide (Choices.hide). As one string, so it only changes when an item or a device comes or goes.
+    readonly property string openKeys: ["weather", "highlow", "rain", "cpu", "gpu", "memory"]
+        .concat(batteries.map(b => b.key), ["date"]).join("\n")
     FileView {
         id: settingsFile
         path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/notch/settings.json"
@@ -73,7 +77,8 @@ Singleton {
             show = [...show.filter(x => x !== "temps"), "cpu", "gpu"];
         return { style: style, colour: colour, custom: /^#[0-9a-fA-F]{6}$/.test(n.custom) ? n.custom : "#b763cb", show: show,
                  size: ["small", "medium", "large"].includes(n.size) ? n.size : "small", pinned: n.pinned === true,
-                 onTop: n.onTop === true, position: text(n.position, ""), output: text(n.output, "") };
+                 onTop: n.onTop === true, position: text(n.position, ""), output: text(n.output, ""),
+                 hide: Array.isArray(n.hide) ? n.hide.filter(x => typeof x === "string") : [] };
     }
     // A new notch with these choices, after the others. `arriving`: unseen until shell.qml shows it.
     function add(choices, arriving) {
@@ -674,6 +679,23 @@ Singleton {
     readonly property bool fahrenheit: units === "fahrenheit"
     // A new unit: fetch the weather again at the next check (shown converted until then).
     onUnitsChanged: weatherDue = 0
+
+    // ---- the open notch's items below the song, by key (see `openKeys`): an icon, a value and
+    // what it is
+    function fact(key) {
+        const b = key.startsWith("battery:") ? batteries.find(x => x.key === key) ?? null : null;
+        if (b) return { icon: b.icon, head: b.percent + "%", note: b.charging ? b.name + ", charging" : b.name, warn: low(b) };
+        switch (key) {
+        case "weather": return { icon: weatherIcon, head: degrees(weather?.temp), note: weatherWord };
+        case "highlow": return { icon: "device_thermostat", head: degrees(weather?.high) + " / " + degrees(weather?.low), note: "High / low" };
+        case "rain": return { icon: "water_drop", head: weather ? (weather.rain ?? 0) + "%" : "–", note: "Rain today" };
+        case "cpu": return { icon: "memory", head: heat(1, true), note: "CPU " + unit(0, "%") };
+        case "gpu": return { icon: "developer_board", head: heat(4, true), note: "GPU " + unit(3, "%") };
+        case "memory": return { icon: "storage", head: unit(2, "%"), note: "Memory" };
+        case "date": return { icon: "calendar_today", head: dayMonth, note: weekday };
+        }
+        return { icon: "help", head: "–", note: "" };
+    }
 
     // ---- small items beside the song, for what a notch shows. A nearly empty battery always shows.
     function chipsFor(show) {

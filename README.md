@@ -41,7 +41,7 @@ That's it. The first time, it opens by itself for a few seconds so you can see w
 
 ## Make it yours
 
-Five styles, any colour (your desktop's, the album's or your own), three sizes, and what the closed notch shows: all from the customize button on the open notch.
+Five styles, any colour (your desktop's, the album's or your own), three sizes, and what the notch shows, closed and open: all from the customize button on the open notch.
 
 <div align="center"><img src="docs/showcase.gif" width="560" alt="The closed notch changing style, colour, size and what it shows"></div>
 
@@ -117,6 +117,8 @@ notch ipc call notch style island   # graphite, outline, bare, progress (the fil
 notch ipc call notch colour album   # system, album, or a colour such as '#4fb3ff'
 notch ipc call notch top true       # stay on top of everything; false to stay behind windows
 notch ipc call notch lock true      # open on a click only
+notch ipc call notch items time,weather                 # what the closed notch shows
+notch ipc call notch openItems weather,cpu,gpu,memory   # what the open notch shows below the song
 ```
 
 These change every notch, and `view` the first. For one notch, by its number in `list`:

@@ -8,6 +8,9 @@ QtObject {
     property string colour: "system" // system, album or custom
     property string custom: "#b763cb" // the custom colour, "#rrggbb"
     property var show: ["weather"] // what the closed notch shows; see shows()
+    // What the open notch leaves out of Info.openKeys. Hidden rather than shown is saved, so a new
+    // battery, or an item added later, shows by itself.
+    property var hide: []
     property string size: "small" // of the closed notch: small, medium or large
     property bool pinned: false // the lock: opens on a click only, not on hover
     property bool onTop: false // closed, too, it stays above every window, full-screen games too
@@ -51,10 +54,13 @@ QtObject {
         show = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
     }
 
+    function showsOpen(id) { return !hide.includes(id); }
+    function toggleOpen(id) { hide = hide.includes(id) ? hide.filter(x => x !== id) : [...hide, id]; }
+
     // As saved; a change to any of them saves them all, a moment later.
-    readonly property var saved: ({ style: style, colour: colour, custom: custom, show: show, size: size,
+    readonly property var saved: ({ style: style, colour: colour, custom: custom, show: show, hide: hide, size: size,
         pinned: pinned, onTop: onTop, position: position, output: output })
     onSavedChanged: Info.saveSoon()
     // A copy for a clone: the same look, in a place still to be chosen.
-    function copy() { return Object.assign({}, saved, { show: [...show] }); }
+    function copy() { return Object.assign({}, saved, { show: [...show], hide: [...hide] }); }
 }

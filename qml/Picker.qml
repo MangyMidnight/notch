@@ -19,6 +19,9 @@ Column {
 
     // Two pages, behind tabs that stay at the top while the picker scrolls (shell.qml says how far).
     property string tab: "look"
+    // The batteries' keys as one string: it only changes when a device comes or goes.
+    readonly property string batteryKeys: Info.batteries.map(b => b.key).join("\n")
+    property bool editingOpen: false // the Show choices being made: the open notch's, else the closed one's
     property real scrollY: 0
     onShownChanged: if (!shown) tab = "look"
     // Back to the open notch as its back arrow goes: the tools unfold first.
@@ -187,12 +190,23 @@ Column {
                 }
             }
         }
-        // ---- what the closed notch shows: the notch as it will look, then each choice with its value now
-        // The batteries' keys as one string: it only changes when a device comes or goes.
-        readonly property string batteryKeys: Info.batteries.map(b => b.key).join("\n")
-        Heading { text: "Show when closed"; opacity: reveal.at(8) }
+        // ---- what the notch shows, closed or open: for closed, the notch as it will look, then each
+        // choice with its value now
+        Item {
+            width: parent.width
+            height: 28
+            opacity: reveal.at(8)
+            Heading { anchors.verticalCenter: parent.verticalCenter; text: "Show" }
+            Row {
+                anchors.right: parent.right
+                spacing: 6
+                Chip { theme: root.theme; text: "Closed"; on: !root.editingOpen; onClicked: root.editingOpen = false }
+                Chip { theme: root.theme; text: "Open"; on: root.editingOpen; onClicked: root.editingOpen = true }
+            }
+        }
         Item {
             id: closedPreview
+            visible: !root.editingOpen
             // the real closed notch, shrunk only as far as it must to fit
             readonly property real k: Math.min(1, width / Math.max(1, face.implicitWidth), 34 / Math.max(1, face.implicitHeight))
             width: parent.width
@@ -215,23 +229,27 @@ Column {
             Repeater {
                 // One tile each, batteries one per device (only those with a reading). Rebuilt only when
                 // a device comes or goes, not when a level changes, so hovering doesn't flicker.
-                model: ["time", "date", "weather", "cpu", "gpu", "progress"].concat(root.batteryKeys ? root.batteryKeys.split("\n") : [])
+                // Open: the open notch's items, as it shows them.
+                model: root.editingOpen ? Info.openKeys.split("\n")
+                    : ["time", "date", "weather", "cpu", "gpu", "progress"].concat(root.batteryKeys ? root.batteryKeys.split("\n") : [])
                 Rectangle {
                     id: opt
                     required property string modelData
                     readonly property string key: modelData
+                    readonly property bool open: root.editingOpen
+                    readonly property var fact: open ? Info.fact(key) : null
                     readonly property var battery: key.startsWith("battery:") ? Info.batteries.find(b => b.key === key) ?? null : null
-                    readonly property bool on: root.choices.shows(key)
-                    readonly property bool warn: !!battery && Info.low(battery)
-                    // Its value right now, as the closed notch would show it.
-                    readonly property string icon: battery ? battery.icon : key === "time" ? "schedule" : key === "date" ? "calendar_today"
+                    readonly property bool on: open ? root.choices.showsOpen(key) : root.choices.shows(key)
+                    readonly property bool warn: open ? fact.warn ?? false : !!battery && Info.low(battery)
+                    // Its value right now, as the notch would show it.
+                    readonly property string icon: open ? fact.icon : battery ? battery.icon : key === "time" ? "schedule" : key === "date" ? "calendar_today"
                         : key === "weather" ? Info.weatherIcon : key === "cpu" ? "memory" : key === "gpu" ? "developer_board" : "linear_scale"
-                    readonly property string head: battery ? battery.percent + "%" + (battery.charging ? " · charging" : "")
+                    readonly property string head: open ? fact.head : battery ? battery.percent + "%" + (battery.charging ? " · charging" : "")
                         : key === "time" ? Info.timeText : key === "date" ? Info.shortDate
                         : key === "weather" ? (Info.weather ? Info.degrees(Info.weather.temp) + " · " + Info.weatherWord : "No weather")
                         : key === "cpu" ? Info.heat(1, false) : key === "gpu" ? Info.heat(4, false)
                         : Info.length ? Info.clock(Info.progress * Info.length) + " / " + Info.clock(Info.length) : "With music"
-                    readonly property string note: battery ? battery.name
+                    readonly property string note: open ? fact.note : battery ? battery.name
                         : ({ time: "Time", date: "Date", weather: "Weather", cpu: "CPU · " + Info.unit(0, "%"),
                              gpu: "GPU · " + Info.unit(3, "%"), progress: "Progress bar" })[key] ?? ""
                     width: (root.width - 12) / 3
@@ -257,19 +275,19 @@ Column {
                     }
                     // The progress choice draws its bar, too.
                     Rectangle {
-                        visible: opt.key === "progress"
+                        visible: !opt.open && opt.key === "progress"
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 7; bottomMargin: 4 }
                         height: 2
                         radius: 1
                         color: "#26ffffff"
                         Rectangle { height: 2; radius: 1; width: parent.width * (Info.hasSong ? Info.progress : 0.4); color: opt.on ? root.theme.accent : root.theme.soft }
                     }
-                    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: root.choices.toggle(opt.key) }
+                    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: opt.open ? root.choices.toggleOpen(opt.key) : root.choices.toggle(opt.key) }
                 }
             }
         }
         Label {
-            visible: Info.batteries.length > 0
+            visible: !root.editingOpen && Info.batteries.length > 0
             opacity: reveal.at(8)
             text: "A battery running low shows either way."
             font.pixelSize: 11

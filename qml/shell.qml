@@ -596,7 +596,9 @@ ShellRoot {
 
     // ---- for scripts: notch ipc call notch FUNCTION ARGS
     // These change every notch: style NAME; colour system|album|#rrggbb; size small|medium|large;
-    // items weather,cpu,... (what the closed notch shows, comma-separated); top true|false;
+    // items weather,cpu,... (what the closed notch shows, comma-separated); openItems weather,cpu,...
+    // (what the open notch shows below the song: weather, highlow, rain, cpu, gpu, memory, date,
+    // battery:MODEL; the rest is hidden); top true|false;
     // lock true|false. `theme NAME` is the older name for style and colour both.
     // view open|picker|sources|closed opens or closes the first notch (sources: the picker's Sources tab).
     // Players, for every notch: sources lists them with their rules; rule KEY allow|block|auto sets
@@ -622,7 +624,10 @@ ShellRoot {
         } else if (what === "size") {
             if (["small", "medium", "large"].includes(value)) c.size = value;
         } else if (what === "items") c.show = String(value).split(",").map(i => i.trim()).filter(i => i);
-        else if (what === "top") c.onTop = on;
+        else if (what === "openItems") {
+            const keep = String(value).split(",").map(i => i.trim());
+            c.hide = Info.openKeys.split("\n").filter(k => !keep.includes(k));
+        } else if (what === "top") c.onTop = on;
         else if (what === "lock") c.pinned = on;
         else return false;
         return true;
@@ -636,6 +641,7 @@ ShellRoot {
         function theme(name: string): void { for (const c of Info.notches) root.apply(c, "theme", name); }
         function size(name: string): void { for (const c of Info.notches) root.apply(c, "size", name); }
         function items(list: string): void { for (const c of Info.notches) root.apply(c, "items", list); }
+        function openItems(list: string): void { for (const c of Info.notches) root.apply(c, "openItems", list); }
         function top(on: bool): void { for (const c of Info.notches) c.onTop = on; } // e.g. from a game's launch script
         function lock(on: bool): void { for (const c of Info.notches) c.pinned = on; }
         function sources(): string {
