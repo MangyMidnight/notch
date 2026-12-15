@@ -8,7 +8,7 @@
 
 </div>
 
-It stays behind your windows until you hover over it. Then it opens on top of everything, with the song that's playing (from Spotify, any other music app, or music sites like YouTube Music in your browser; it follows whichever is playing and skips videos), player controls, the weather, CPU and GPU temperatures, and your headset and mouse batteries.
+It stays behind your windows until you hover over it. Then it opens on top of everything, with the song that's playing (from Spotify, any other music app, or music sites like YouTube Music in your browser; it follows whichever is playing and skips videos), player controls, the weather, CPU and GPU temperatures, and the batteries of your wireless devices: headset, mouse, controller, phone and more, found by themselves.
 
 ## Install
 
@@ -39,7 +39,9 @@ That's it. Move your mouse to the top of the screen.
 
 ## Styles
 
-Pick one with the palette button on the open notch. It changes right away. The same menu sets the notch's size and what it shows while closed: the time, the date, the weather, temperatures or batteries. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward), or pin it so it opens on a click instead of on hover.
+Pick one with the palette button on the open notch. It changes right away. The same menu sets the notch's size and what it shows while closed: the time, the date, the weather, temperatures or batteries. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
+
+Two buttons beside the palette are made for gaming: **stay on top** keeps the closed notch above everything, full-screen games too, and the **lock** makes it open only when you click it, so it doesn't pop open while your mouse is near the top.
 
 | | |
 |:-:|:-:|
@@ -80,7 +82,7 @@ programs.notch = {
 | `NOTCH_PLAYER` | `player` | Follow only this player, by part of its MPRIS name, such as `spotify`. Default: whichever music is playing; browser videos are skipped. |
 | `NOTCH_FONT` | `font` | Font of all text. Default: your desktop's font. |
 | `NOTCH_AT` | `monitor` | The monitor to start on, by its top left corner: `x,y`. Default: the first one. |
-| `NOTCH_HEADSET`, `NOTCH_MOUSE` | `headset`, `mouse` | Batteries are found by themselves when the device says what it is. For one that doesn't (`upower -d` lists it as something else): part of its name. |
+| `NOTCH_HEADSET`, `NOTCH_MOUSE` | `headset`, `mouse` | Every battery shows by itself. For a device that says it is something else (some Logitech mice claim to be keyboards; `upower -d` shows what each says): part of its name, to show it as a headset or mouse. |
 
 The weather is from [Open-Meteo](https://open-meteo.com), which needs no account. GPU numbers work on Nvidia and AMD cards. Choices made on the notch are kept in `~/.local/state/notch/settings.json`.
 
@@ -106,6 +108,8 @@ If your desktop doesn't start `graphical-session.target` (Hyprland without uwsm,
 ```sh
 notch ipc call notch view open      # or picker, or closed
 notch ipc call notch theme island   # graphite, outline, bare, album, progress, island
+notch ipc call notch top true       # stay on top of everything; false to stay behind windows
+notch ipc call notch lock true      # open on a click only
 ```
 
 </details>

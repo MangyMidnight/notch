@@ -6,7 +6,10 @@ Column {
     id: root
     property var theme
     signal pickTheme
-    signal pin
+    // A few words in place of the artist after a button is pressed, saying what it changed.
+    property string hint: ""
+    function say(text) { hint = text; hintTime.restart(); }
+    Timer { id: hintTime; interval: 1800; onTriggered: root.hint = "" }
     property alias shown: reveal.shown
     readonly property bool holding: volumeArea.pressed // keeps the notch open while the mouse strays outside
     readonly property Reveal reveal: Reveal { id: reveal }
@@ -27,7 +30,7 @@ Column {
         // The cover itself is in shell.qml, as it grows out of the closed notch.
         MouseArea { width: 60; height: 60; enabled: Info.hasSong; onClicked: if (Info.player?.canRaise) Info.player.raise() }
         Column {
-            anchors { left: parent.left; leftMargin: Info.hasSong ? 72 : 0; right: pin.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; leftMargin: Info.hasSong ? 72 : 0; right: top.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
             Label {
                 width: parent.width
                 font.pixelSize: 17
@@ -37,17 +40,31 @@ Column {
             Label {
                 width: parent.width
                 font.pixelSize: 13
-                text: Info.hasSong ? Info.artist : Info.player || !Info.playerName ? "Nothing playing" : Info.playerName + " is closed"
-                color: root.theme.soft
+                text: root.hint || (Info.hasSong ? Info.artist : Info.player || !Info.playerName ? "Nothing playing" : Info.playerName + " is closed")
+                color: root.hint ? root.theme.accent : root.theme.soft
             }
         }
         RoundButton {
-            id: pin
+            id: top
+            anchors { right: lock.left; rightMargin: 2 }
+            icon: "flip_to_front"
+            size: 30
+            iconColor: Info.onTop ? root.theme.accent : root.theme.soft
+            onClicked: {
+                Info.onTop = !Info.onTop;
+                root.say(Info.onTop ? "Stays on top of everything, games too" : "Stays behind your windows");
+            }
+        }
+        RoundButton {
+            id: lock
             anchors { right: palette.left; rightMargin: 2 }
-            icon: Info.pinned ? "keep_off" : "keep"
+            icon: Info.pinned ? "lock" : "lock_open"
             size: 30
             iconColor: Info.pinned ? root.theme.accent : root.theme.soft
-            onClicked: root.pin()
+            onClicked: {
+                Info.pinned = !Info.pinned;
+                root.say(Info.pinned ? "Opens on a click only" : "Opens when you hover");
+            }
         }
         RoundButton { id: palette; anchors.right: parent.right; icon: "palette"; size: 30; iconColor: root.theme.soft; onClicked: root.pickTheme() }
     }
@@ -167,8 +184,6 @@ Column {
             Label { text: fact.note; font.pixelSize: 11; color: root.theme.soft }
         }
     }
-    function charge(b) { return b ? b.percent + "%" : "–"; }
-    function chargeNote(name, b) { return b?.charging ? name + ", charging" : name; }
     Grid {
         columns: 3
         columnSpacing: 8
@@ -179,8 +194,18 @@ Column {
         Fact { order: 3; icon: "memory"; head: Info.unit(1, "°C"); note: "CPU " + Info.unit(0, "%") }
         Fact { order: 4; icon: "developer_board"; head: Info.unit(4, "°C"); note: "GPU " + Info.unit(3, "%") }
         Fact { order: 5; icon: "storage"; head: Info.unit(2, "%"); note: "Memory" }
-        Fact { order: 4; icon: "headphones"; head: root.charge(Info.headset); note: root.chargeNote("Headset", Info.headset); warn: Info.low(Info.headset) }
-        Fact { order: 5; icon: "mouse"; head: root.charge(Info.mouse); note: root.chargeNote("Mouse", Info.mouse); warn: Info.low(Info.mouse) }
+        Repeater {
+            model: Info.batteries
+            Fact {
+                required property var modelData
+                required property int index
+                order: 4 + Math.min(index, 3)
+                icon: modelData.icon
+                head: modelData.percent + "%"
+                note: modelData.charging ? modelData.name + ", charging" : modelData.name
+                warn: Info.low(modelData)
+            }
+        }
         Fact { order: 6; icon: "calendar_today"; head: Qt.formatDate(Info.now, "MMM d"); note: Qt.formatDate(Info.now, "dddd") }
     }
 }

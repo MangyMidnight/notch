@@ -89,7 +89,7 @@ Column {
         Repeater {
             model: [
                 { id: "time", name: "Time" }, { id: "weather", name: "Weather" }, { id: "date", name: "Date" }, { id: "temps", name: "CPU and GPU" },
-                { id: "headset", name: "Headset" }, { id: "mouse", name: "Mouse" }
+                { id: "batteries", name: "Batteries" }
             ]
             Chip {
                 required property var modelData

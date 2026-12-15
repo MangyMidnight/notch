@@ -82,7 +82,19 @@ ShellRoot {
             ?? Quickshell.screens.find(s => root.key(s) === Quickshell.env("NOTCH_AT")) ?? Quickshell.screens[0]
         // Waking from sleep removes every monitor for a moment, which closes the window. Hide it
         // until a real one is back (the stand-in has no name), so that a new window is made.
-        visible: Quickshell.screens.some(s => s.name)
+        visible: Quickshell.screens.some(s => s.name) && !remaking
+        // Some compositors (sway) keep the layer a window was made with, so after "stay on top"
+        // changes the window is made again, once the notch has closed: no flicker while it is open.
+        property bool remaking: false
+        property bool layerChanged: false
+        readonly property bool settled: !notch.open && notch.grow === 0
+        function remake() { layerChanged = false; remaking = true; remade.restart(); }
+        onSettledChanged: if (settled && layerChanged) remake()
+        Connections {
+            target: Info
+            function onOnTopChanged() { if (win.settled) win.remake(); else win.layerChanged = true; }
+        }
+        Timer { id: remade; interval: 60; onTriggered: win.remaking = false }
         // Room to open in, kept inside the monitor.
         readonly property real centre: Info.place.centre < 0 ? screen.width / 2 : Math.min(Info.place.centre, screen.width)
         readonly property real edge: Info.place.up ? root.fit(Info.place.edge, small.implicitHeight, screen.height)
@@ -91,9 +103,9 @@ ShellRoot {
         margins.left: Math.round(root.fit(centre - implicitWidth / 2, 0, screen.width - implicitWidth))
         margins.top: Math.round(Info.place.up ? Math.max(0, edge - implicitHeight) : Math.min(edge, screen.height - implicitHeight))
         exclusionMode: ExclusionMode.Ignore
-        // Closed: above the wallpaper, below every window. Open, and until it has shrunk back: above
-        // them all, fullscreen ones too.
-        WlrLayershell.layer: notch.open || notch.grow > 0 ? WlrLayer.Overlay : WlrLayer.Bottom
+        // Closed: above the wallpaper, below every window, unless it is set to stay on top. Open, and
+        // until it has shrunk back: above them all, fullscreen ones too.
+        WlrLayershell.layer: notch.open || notch.grow > 0 || Info.onTop ? WlrLayer.Overlay : WlrLayer.Bottom
         WlrLayershell.namespace: "dock" // see the drag copy above
         color: "transparent"
         implicitWidth: 960
@@ -185,10 +197,6 @@ ShellRoot {
                 shown: notch.open && !notch.picking
                 visible: reveal.time > 0
                 onPickTheme: notch.go(true, true)
-                onPin: {
-                    Info.pinned = !Info.pinned;
-                    if (Info.pinned) notch.go(false, false);
-                }
             }
             Picker {
                 id: picker
@@ -201,13 +209,15 @@ ShellRoot {
                 onDone: notch.go(true, false)
             }
         }
-        // For scripts: notch ipc call notch view open|picker|closed
+        // For scripts: notch ipc call notch view open|picker|closed; theme NAME; top true|false; lock true|false
         IpcHandler {
             target: "notch"
             function view(state: string): void {
                 notch.go(state !== "closed", state === "picker");
             }
             function theme(name: string): void { Info.theme = name; }
+            function top(on: bool): void { Info.onTop = on; } // e.g. from a game's launch script
+            function lock(on: bool): void { Info.pinned = on; }
         }
     }
 }

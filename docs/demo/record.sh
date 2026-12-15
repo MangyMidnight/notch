@@ -44,8 +44,8 @@ log=$work/inside.log
 exec >>"$log" 2>&1
 
 export XDG_STATE_HOME=$work/state NOTCH_FONT="Segoe UI" NOTCH_LAT=40.71 NOTCH_LON=-74.01 NOTCH_UNITS=fahrenheit
-# Batteries are the real ones of this PC, if it has these.
-export NOTCH_HEADSET=${NOTCH_HEADSET:-Arctis} NOTCH_MOUSE=${NOTCH_MOUSE:-PRO X}
+# Batteries are the real ones of this PC. This mouse's receiver says it is a keyboard.
+export NOTCH_MOUSE=${NOTCH_MOUSE:-PRO X}
 python3 "$here/player.py" "$work" &
 sleep 1
 "$notch/bin/notch" &

@@ -13,7 +13,8 @@ Singleton {
     property alias theme: saved.theme
     property alias show: saved.show
     property alias size: saved.size // of the closed notch while no music is open
-    property alias pinned: saved.pinned // opens on a click only, not on hover
+    property alias pinned: saved.pinned // the lock: opens on a click only, not on hover
+    property alias onTop: saved.onTop // closed, too, it stays above every window, full-screen games too
     // Where it was dragged to. `edge` is its top, or its bottom when `up` (it then opens
     // upwards). `centre` -1 is the middle; `monitor` is "x,y", empty for the main one.
     readonly property var place: {
@@ -39,8 +40,14 @@ Singleton {
             property list<string> show: ["weather"]
             property string size: "medium"
             property bool pinned: false
+            property bool onTop: false
             property string position: ""
         }
+    }
+    // "headset" and "mouse" were the choices before every battery was shown.
+    Component.onCompleted: {
+        if (saved.show.some(x => x === "headset" || x === "mouse"))
+            saved.show = [...saved.show.filter(x => x !== "headset" && x !== "mouse"), "batteries"];
     }
 
     // ---- song
@@ -200,19 +207,50 @@ Singleton {
     function unit(i, u) { return load[i] === undefined || load[i] === "-" ? "–" : load[i] + u; }
 
     // ---- batteries
-    // A device is found by, in turn: the name given in NOTCH_HEADSET or NOTCH_MOUSE (part of its
-    // model, as `upower -d` shows it), its type, or its driver's name. Many report a wrong type:
-    // a SteelSeries headset is a plain "battery" whose driver is steelseries_headset_battery.
-    function battery(name, types, words) {
-        const all = UPower.devices.values.filter(d => d.ready && d.isPresent && d.percentage > 0);
-        const d = (name ? all.find(d => d.model?.includes(name)) : null)
-            ?? all.find(d => types.includes(d.type))
-            ?? all.find(d => words.some(w => (d.nativePath ?? "").toLowerCase().includes(w)));
-        return d ? { percent: Math.round(d.percentage * 100), charging: d.state === UPowerDeviceState.Charging } : null;
+    // Every battery UPower knows: mice, keyboards, controllers, headsets, phones, the laptop's own.
+    // Many devices report a wrong or no type, so the driver's name is a second hint, and
+    // NOTCH_HEADSET / NOTCH_MOUSE name one (part of its model, as `upower -d` shows it).
+    readonly property var kinds: ({
+        headset: { icon: "headphones", name: "Headset" }, mouse: { icon: "mouse", name: "Mouse" },
+        keyboard: { icon: "keyboard", name: "Keyboard" }, controller: { icon: "sports_esports", name: "Controller" },
+        speaker: { icon: "speaker", name: "Speaker" }, phone: { icon: "smartphone", name: "Phone" },
+        tablet: { icon: "tablet", name: "Tablet" }, pen: { icon: "stylus", name: "Pen" },
+        touchpad: { icon: "touchpad_mouse", name: "Touchpad" }, watch: { icon: "watch", name: "Watch" },
+        remote: { icon: "settings_remote", name: "Remote" }, camera: { icon: "photo_camera", name: "Camera" },
+        laptop: { icon: "battery_full", name: "Battery" }, other: { icon: "battery_full", name: "" }
+    })
+    function kindOf(d) {
+        const named = n => n && d.model?.includes(n);
+        if (named(Quickshell.env("NOTCH_HEADSET"))) return "headset";
+        if (named(Quickshell.env("NOTCH_MOUSE"))) return "mouse";
+        if (d.isLaptopBattery) return "laptop";
+        const T = UPowerDeviceType;
+        const byType = new Map([[T.Headset, "headset"], [T.Headphones, "headset"], [T.OtherAudio, "headset"],
+            [T.Mouse, "mouse"], [T.Keyboard, "keyboard"], [T.GamingInput, "controller"], [T.Speakers, "speaker"],
+            [T.Phone, "phone"], [T.Tablet, "tablet"], [T.Pen, "pen"], [T.Touchpad, "touchpad"],
+            [T.Wearable, "watch"], [T.RemoteControl, "remote"], [T.Camera, "camera"]]);
+        if (byType.has(d.type)) return byType.get(d.type);
+        const path = (d.nativePath ?? "").toLowerCase();
+        for (const [word, kind] of [["headset", "headset"], ["headphone", "headset"], ["mouse", "mouse"],
+                ["keyboard", "keyboard"], ["controller", "controller"], ["gamepad", "controller"], ["joy", "controller"]])
+            if (path.includes(word)) return kind;
+        return "other";
     }
-    readonly property var headset: battery(Quickshell.env("NOTCH_HEADSET") || "",
-        [UPowerDeviceType.Headset, UPowerDeviceType.Headphones], ["headset", "headphone"])
-    readonly property var mouse: battery(Quickshell.env("NOTCH_MOUSE") || "", [UPowerDeviceType.Mouse], ["mouse"])
+    readonly property var batteries: {
+        const T = UPowerDeviceType;
+        const list = UPower.devices.values
+            .filter(d => d.ready && d.isPresent && d.percentage > 0 && d.nativePath
+                && ![T.LinePower, T.Computer, T.Monitor, T.Ups].includes(d.type))
+            .map(d => {
+                const kind = kindOf(d);
+                return { kind: kind, icon: kinds[kind].icon, name: kinds[kind].name || d.model || "Battery", model: d.model,
+                         percent: Math.round(d.percentage * 100), charging: d.state === UPowerDeviceState.Charging };
+            });
+        // Two of a kind are told apart by their model.
+        for (const b of list) if (b.model && list.filter(o => o.name === b.name).length > 1) b.name = b.model;
+        const order = Object.keys(kinds);
+        return list.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name));
+    }
     function low(b) { return !!b && !b.charging && b.percent <= 15; }
 
     // NOTCH_FONT: the font of all text. Unset, the desktop's own.
@@ -232,10 +270,9 @@ Singleton {
             out.push({ icon: "memory", text: unit(1, "°") });
             out.push({ icon: "developer_board", text: unit(4, "°") });
         }
-        if (headset && (show.includes("headset") || low(headset)))
-            out.push({ icon: "headphones", text: headset.percent + "%", warn: low(headset) });
-        if (mouse && (show.includes("mouse") || low(mouse)))
-            out.push({ icon: "mouse", text: mouse.percent + "%", warn: low(mouse) });
+        const all = show.includes("batteries");
+        for (const b of batteries)
+            if (all || low(b)) out.push({ icon: b.icon, text: b.percent + "%", warn: low(b) });
         if (!out.length && !hasSong) out.push(date);
         return out;
     }
