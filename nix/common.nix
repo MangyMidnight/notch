@@ -29,8 +29,8 @@ in
     player = optional types.str "spotify" "Follow only this player, by part of its MPRIS name. Null: whichever music is playing; browser videos are skipped.";
     font = optional types.str "Inter" "Font of all text. Null: the desktop's own.";
     monitor = optional types.str "0,0" ''Which monitor until it is dragged elsewhere: its top left corner, "x,y".'';
-    headset = optional types.str "Arctis" "Part of the headset's model name, for one that reports no device type.";
-    mouse = optional types.str "PRO X" "Part of the mouse's model name, for one that reports no device type.";
+    headset = optional types.str "Arctis" "Part of the headset's model name, for one UPower doesn't list as a headset.";
+    mouse = optional types.str "PRO X" "Part of the mouse's model name, for one UPower doesn't list as a mouse.";
     environment = mkOption {
       type = types.attrsOf types.str;
       default = { };

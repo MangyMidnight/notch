@@ -80,7 +80,7 @@ programs.notch = {
 | `NOTCH_PLAYER` | `player` | Follow only this player, by part of its MPRIS name, such as `spotify`. Default: whichever music is playing; browser videos are skipped. |
 | `NOTCH_FONT` | `font` | Font of all text. Default: your desktop's font. |
 | `NOTCH_AT` | `monitor` | The monitor to start on, by its top left corner: `x,y`. Default: the first one. |
-| `NOTCH_HEADSET`, `NOTCH_MOUSE` | `headset`, `mouse` | For a device that doesn't say what it is: part of its name, as `upower -d` shows it. |
+| `NOTCH_HEADSET`, `NOTCH_MOUSE` | `headset`, `mouse` | Batteries are found by themselves when the device says what it is. For one that doesn't (`upower -d` lists it as something else): part of its name. |
 
 The weather is from [Open-Meteo](https://open-meteo.com), which needs no account. GPU numbers work on Nvidia and AMD cards. Choices made on the notch are kept in `~/.local/state/notch/settings.json`.
 

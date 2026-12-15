@@ -200,14 +200,19 @@ Singleton {
     function unit(i, u) { return load[i] === undefined || load[i] === "-" ? "–" : load[i] + u; }
 
     // ---- batteries
-    function battery(type, name) {
-        const d = UPower.devices.values.find(d => d.ready && d.isPresent && (d.type === type || (name && d.model?.includes(name))));
-        if (!d || d.percentage <= 0) return null;
-        return { percent: Math.round(d.percentage * 100), charging: d.state === UPowerDeviceState.Charging };
+    // A device is found by, in turn: the name given in NOTCH_HEADSET or NOTCH_MOUSE (part of its
+    // model, as `upower -d` shows it), its type, or its driver's name. Many report a wrong type:
+    // a SteelSeries headset is a plain "battery" whose driver is steelseries_headset_battery.
+    function battery(name, types, words) {
+        const all = UPower.devices.values.filter(d => d.ready && d.isPresent && d.percentage > 0);
+        const d = (name ? all.find(d => d.model?.includes(name)) : null)
+            ?? all.find(d => types.includes(d.type))
+            ?? all.find(d => words.some(w => (d.nativePath ?? "").toLowerCase().includes(w)));
+        return d ? { percent: Math.round(d.percentage * 100), charging: d.state === UPowerDeviceState.Charging } : null;
     }
-    // Some devices report no type: NOTCH_HEADSET and NOTCH_MOUSE match part of the model name instead.
-    readonly property var headset: battery(UPowerDeviceType.Headset, Quickshell.env("NOTCH_HEADSET") || "")
-    readonly property var mouse: battery(UPowerDeviceType.Mouse, Quickshell.env("NOTCH_MOUSE") || "")
+    readonly property var headset: battery(Quickshell.env("NOTCH_HEADSET") || "",
+        [UPowerDeviceType.Headset, UPowerDeviceType.Headphones], ["headset", "headphone"])
+    readonly property var mouse: battery(Quickshell.env("NOTCH_MOUSE") || "", [UPowerDeviceType.Mouse], ["mouse"])
     function low(b) { return !!b && !b.charging && b.percent <= 15; }
 
     // NOTCH_FONT: the font of all text. Unset, the desktop's own.
