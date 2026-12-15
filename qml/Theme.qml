@@ -31,7 +31,7 @@ QtObject {
     readonly property int ear: style === "bare" || style === "outline" ? 0 : 10
     readonly property bool words: style !== "island"
     readonly property bool cover: true
-    readonly property int bars: style === "island" ? 7 : style === "bare" ? 0 : 4
+    readonly property int bars: style === "island" ? 7 : 4
     // A tint of the colour fills the notch from the left as the song plays.
     readonly property bool fill: style === "progress"
     readonly property bool edge: Info.show.includes("progress") // the thin line: a choice for every style

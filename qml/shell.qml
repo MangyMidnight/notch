@@ -109,7 +109,9 @@ ShellRoot {
         WlrLayershell.namespace: "dock" // see the drag copy above
         color: "transparent"
         implicitWidth: 960
-        implicitHeight: 620 // room for the open picker
+        // A fixed height: changing it as the picker grows made some compositors drop the window when
+        // it also had to move. A picker taller than this scrolls instead (see pickerView).
+        implicitHeight: Math.min(screen.height, 900)
         mask: Region { item: notch } // the rest lets clicks through to the desktop
 
         Theme { id: look; style: picker.tryStyle || Info.style; colour: picker.tryColour || Info.colour; custom: picker.tryCustom || Info.custom }
@@ -119,7 +121,7 @@ ShellRoot {
             property bool open: false
             property bool picking: false
             property bool growing: false // set before `open`, so the right animation is used
-            readonly property Item page: picking ? picker : big
+            readonly property Item page: picking ? pickerView : big
             readonly property bool peek: hover.hovered && !open // swells a little before opening
             property real grow: open ? 1 : 0 // closed to open, for the cover
             x: root.fit(win.centre - win.margins.left - width / 2, 0, win.implicitWidth - width)
@@ -199,15 +201,40 @@ ShellRoot {
                 visible: reveal.time > 0
                 onPickTheme: notch.go(true, true)
             }
-            Picker {
-                id: picker
-                theme: look
+            // The picker scrolls when it is taller than the room the window has past the notch's edge,
+            // so nothing is lost below the open notch (or above it, when it opens upward).
+            Flickable {
+                id: pickerView
+                readonly property real room: (Info.place.up ? win.edge - win.margins.top
+                    : win.margins.top + win.implicitHeight - win.edge) - 48
                 width: 388
                 y: 16
                 anchors.horizontalCenter: parent.horizontalCenter
-                shown: notch.open && notch.picking
-                visible: reveal.time > 0
-                onDone: notch.go(true, false)
+                height: Math.max(120, Math.min(picker.implicitHeight, room))
+                implicitHeight: height
+                contentWidth: width
+                contentHeight: picker.implicitHeight
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                visible: picker.reveal.time > 0
+                Picker {
+                    id: picker
+                    theme: look
+                    width: pickerView.width
+                    shown: notch.open && notch.picking
+                    onDone: notch.go(true, false)
+                }
+            }
+            // More below: a fade at the bottom says so.
+            Rectangle {
+                visible: pickerView.visible && pickerView.interactive && !pickerView.atYEnd
+                anchors { left: pickerView.left; right: pickerView.right; bottom: pickerView.bottom }
+                height: 28
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 1; color: look.back.a > 0.5 ? look.back : "#000000" }
+                }
             }
         }
         // For scripts: notch ipc call notch view open|picker|closed; style NAME; colour system|album|#rrggbb;

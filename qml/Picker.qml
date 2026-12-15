@@ -154,6 +154,8 @@ Column {
         }
     }
     // ---- what the closed notch shows: the notch as it will look, then each choice with its value now
+    // The batteries' keys as one string: it only changes when a device comes or goes.
+    readonly property string batteryKeys: Info.batteries.map(b => b.key).join("\n")
     Heading { text: "Show when closed"; opacity: reveal.at(8) }
     Item {
         id: closedPreview
@@ -177,28 +179,27 @@ Column {
         opacity: reveal.at(8)
         transform: Rise { part: reveal.at(8) }
         Repeater {
-            model: [
-                { id: "time", note: "Time" }, { id: "date", note: "Date" }, { id: "weather", note: "Weather" },
-                { id: "temps", note: "CPU · GPU" }, { id: "batteries", note: "Batteries" }, { id: "progress", note: "Progress bar" }
-            ]
+            // One tile each, batteries one per device (only those with a reading). Rebuilt only when
+            // a device comes or goes, not when a level changes, so hovering doesn't flicker.
+            model: ["time", "date", "weather", "cpu", "gpu", "progress"].concat(root.batteryKeys ? root.batteryKeys.split("\n") : [])
             Rectangle {
                 id: opt
-                required property var modelData
-                readonly property string key: modelData.id
-                readonly property bool on: Info.show.includes(key)
-                // No battery with a reading: no tile, rather than a placeholder.
-                visible: key !== "batteries" || Info.batteries.length > 0
+                required property string modelData
+                readonly property string key: modelData
+                readonly property var battery: key.startsWith("battery:") ? Info.batteries.find(b => b.key === key) ?? null : null
+                readonly property bool on: Info.shows(key)
+                readonly property bool warn: !!battery && Info.low(battery)
                 // Its value right now, as the closed notch would show it.
-                readonly property string icon: key === "time" ? "schedule" : key === "date" ? "calendar_today"
-                    : key === "weather" ? Info.weatherIcon : key === "temps" ? "memory"
-                    : key === "batteries" ? (Info.batteries[0]?.icon ?? "battery_full") : "linear_scale"
-                readonly property string head: key === "time" ? Info.timeText : key === "date" ? Info.shortDate
+                readonly property string icon: battery ? battery.icon : key === "time" ? "schedule" : key === "date" ? "calendar_today"
+                    : key === "weather" ? Info.weatherIcon : key === "cpu" ? "memory" : key === "gpu" ? "developer_board" : "linear_scale"
+                readonly property string head: battery ? battery.percent + "%" + (battery.charging ? " · charging" : "")
+                    : key === "time" ? Info.timeText : key === "date" ? Info.shortDate
                     : key === "weather" ? (Info.weather ? Info.degrees(Info.weather.temp) + " · " + Info.weatherWord : "No weather")
-                    : key === "temps" ? Info.heat(1, false) + " · " + Info.heat(4, false)
-                    : key === "batteries" ? Info.batteries.slice(0, 3).map(b => b.percent + "%").join(" · ")
+                    : key === "cpu" ? Info.heat(1, false) : key === "gpu" ? Info.heat(4, false)
                     : Info.length ? Info.clock(Info.progress * Info.length) + " / " + Info.clock(Info.length) : "With music"
-                // Low batteries show even when this is off; say so.
-                readonly property string note: key === "batteries" && !on ? "Batteries · low only" : modelData.note
+                readonly property string note: battery ? battery.name
+                    : ({ time: "Time", date: "Date", weather: "Weather", cpu: "CPU · " + Info.unit(0, "%"),
+                         gpu: "GPU · " + Info.unit(3, "%"), progress: "Progress bar" })[key] ?? ""
                 width: (root.width - 12) / 3
                 height: 44
                 radius: 10
@@ -213,7 +214,7 @@ Column {
                     x: 10
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 7
-                    Icon { anchors.verticalCenter: parent.verticalCenter; size: 18; text: opt.icon; color: opt.on ? root.theme.accent : root.theme.soft }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; size: 18; text: opt.icon; color: opt.warn ? root.theme.warn : opt.on ? root.theme.accent : root.theme.soft }
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
                         Label { width: opt.width - 45; text: opt.head; font.pixelSize: 13; color: opt.on ? root.theme.text : root.theme.soft }
@@ -232,5 +233,12 @@ Column {
                 MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: Info.toggle(opt.key) }
             }
         }
+    }
+    Label {
+        visible: Info.batteries.length > 0
+        opacity: reveal.at(8)
+        text: "A battery running low shows either way."
+        font.pixelSize: 11
+        color: root.theme.soft
     }
 }

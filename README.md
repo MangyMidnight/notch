@@ -39,7 +39,7 @@ That's it. Move your mouse to the top of the screen.
 
 ## Styles
 
-Pick a style, the notch's shape, with the customize button at the top of the open notch, and a colour for it apart from that. Both change right away. The same menu sets the notch's size and what it shows while closed: the time, the date, the weather, temperatures, batteries, or a thin song progress bar along its bottom edge. Each choice shows its value right now, and a small copy of the closed notch shows how it will look. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
+Pick a style, the notch's shape, with the customize button at the top of the open notch, and a colour for it apart from that. Both change right away. The same menu sets the notch's size and what it shows while closed: the time, the date, the weather, the CPU's and the GPU's temperatures, each battery by itself, or a thin song progress bar along its bottom edge. Each choice shows its value right now, and a small copy of the closed notch shows how it will look. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
 
 The two icons beside it are made for gaming (hover one to see what it does and whether it's on): **stay on top** keeps the closed notch above everything, full-screen games too, and the **lock** makes it open only when you click it, so it doesn't pop open while your mouse is near the top.
 

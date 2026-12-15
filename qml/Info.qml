@@ -37,8 +37,17 @@ Singleton {
         else if (name === "system" || name === "album" || name === "custom") saved.colour = name;
         else if (styles.includes(name)) saved.style = name;
     }
+    // What the closed notch shows: "time", "date", "weather", "cpu", "gpu", "progress", and each
+    // battery by its key ("battery:" and its model). "batteries" is every battery, as it was before
+    // they could be chosen one by one; choosing one turns it into the batteries it stood for.
+    function shows(id) {
+        return show.includes(id) || (id.startsWith("battery:") && show.includes("batteries"));
+    }
     function toggle(id) {
-        saved.show = saved.show.includes(id) ? saved.show.filter(x => x !== id) : [...saved.show, id];
+        let list = saved.show;
+        if (id.startsWith("battery:") && list.includes("batteries"))
+            list = [...list.filter(x => x !== "batteries"), ...batteries.map(b => b.key)];
+        saved.show = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
     }
     FileView {
         id: settingsFile
@@ -75,6 +84,9 @@ Singleton {
         // "headset" and "mouse" were the choices before every battery was shown.
         if (saved.show.some(x => x === "headset" || x === "mouse"))
             saved.show = [...saved.show.filter(x => x !== "headset" && x !== "mouse"), "batteries"];
+        // "temps" was the CPU and the GPU together.
+        if (saved.show.includes("temps"))
+            saved.show = [...saved.show.filter(x => x !== "temps"), "cpu", "gpu"];
     }
 
     // ---- song
@@ -332,7 +344,7 @@ Singleton {
     property var load: ["-", "-", "-", "-", "-"] // CPU %, CPU °C, memory %, GPU %, GPU °C
     Process {
         command: ["notch-stats"]
-        running: info.open || info.show.includes("temps") || info.load[0] === "-" // once at the start, so opening has numbers
+        running: info.open || info.show.includes("cpu") || info.show.includes("gpu") || info.load[0] === "-" // once at the start, so opening has numbers
         stdout: SplitParser { onRead: line => info.load = line.trim().split(/\s+/) }
     }
     function unit(i, u) { return load[i] === undefined || load[i] === "-" ? "–" : load[i] + u; }
@@ -382,6 +394,7 @@ Singleton {
             .map(d => {
                 const kind = kindOf(d);
                 return { kind: kind, icon: kinds[kind].icon, name: kinds[kind].name || d.model || "Battery", model: d.model,
+                         key: "battery:" + (d.model || kinds[kind].name || d.nativePath),
                          percent: Math.round(d.percentage * 100), charging: d.state === UPowerDeviceState.Charging };
             });
         // Two of a kind are told apart by their model.
@@ -427,13 +440,10 @@ Singleton {
         if (show.includes("time")) out.push({ icon: "schedule", text: timeText });
         if (show.includes("date")) out.push(date);
         if (show.includes("weather") && weather) out.push({ icon: weatherIcon, text: degrees(weather.temp) });
-        if (show.includes("temps")) {
-            out.push({ icon: "memory", text: heat(1, false) });
-            out.push({ icon: "developer_board", text: heat(4, false) });
-        }
-        const all = show.includes("batteries");
+        if (show.includes("cpu")) out.push({ icon: "memory", text: heat(1, false) });
+        if (show.includes("gpu")) out.push({ icon: "developer_board", text: heat(4, false) });
         for (const b of batteries)
-            if (all || low(b)) out.push({ icon: b.icon, text: b.percent + "%", warn: low(b) });
+            if (shows(b.key) || low(b)) out.push({ icon: b.icon, text: b.percent + "%", warn: low(b) });
         if (!out.length && !hasSong) out.push(date);
         return out;
     }

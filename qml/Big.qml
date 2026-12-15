@@ -65,10 +65,9 @@ Column {
             opacity: over && ready ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
-            // centred under the icon, kept inside the notch; slides along from one icon to the next
+            // centred under the icon, kept inside the notch; moving to another icon puts it there at once
             x: Math.max(0, Math.min(bar.width - width, tools.x + at.x + at.width / 2 - width / 2))
             y: bar.height + 4
-            Behavior on x { enabled: tip.opacity > 0; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             width: tipRow.implicitWidth + 16
             height: 22
             radius: 11
