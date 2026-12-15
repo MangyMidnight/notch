@@ -21,10 +21,14 @@ in
     };
     latitude = optional (types.either types.float types.str) 40.71 "Latitude for the weather.";
     longitude = optional (types.either types.float types.str) (-74.01) "Longitude for the weather.";
-    units = optional (types.enum [
-      "celsius"
-      "fahrenheit"
-    ]) "fahrenheit" "Temperature units. Null: from the locale, Fahrenheit where it uses US units.";
+    units =
+      optional
+        (types.enum [
+          "celsius"
+          "fahrenheit"
+        ])
+        "fahrenheit"
+        "Temperature units to start with; the °C / °F switch on the notch changes them. Null: Celsius.";
     player =
       optional types.str "spotify"
         "Follow only this player, by part of its MPRIS name. Null: whichever music is playing; browser videos are skipped.";

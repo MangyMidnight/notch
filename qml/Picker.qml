@@ -153,6 +153,26 @@ Column {
             }
         }
     }
+    Item {
+        width: parent.width
+        height: 28
+        opacity: reveal.at(7)
+        Heading { anchors.verticalCenter: parent.verticalCenter; text: "Temperature" }
+        Row {
+            anchors.right: parent.right
+            spacing: 6
+            Repeater {
+                model: [{ id: "celsius", name: "°C" }, { id: "fahrenheit", name: "°F" }]
+                Chip {
+                    required property var modelData
+                    theme: root.theme
+                    text: modelData.name
+                    on: Info.units === modelData.id
+                    onClicked: Info.tempUnit = modelData.id
+                }
+            }
+        }
+    }
     // ---- what the closed notch shows: the notch as it will look, then each choice with its value now
     // The batteries' keys as one string: it only changes when a device comes or goes.
     readonly property string batteryKeys: Info.batteries.map(b => b.key).join("\n")

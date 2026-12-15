@@ -39,7 +39,7 @@ That's it. Move your mouse to the top of the screen.
 
 ## Styles and colours
 
-Pick a style, the notch's shape, with the customize button at the top of the open notch, and a colour for it apart from that. Both change right away, and hovering one tries it on first. The same menu sets the closed notch's size (small, medium or large) and what it shows: the time, the date, the weather, the CPU's and the GPU's temperatures, each battery by itself, or a thin song progress bar along its bottom edge. Each choice shows its value right now, and a small copy of the closed notch shows how it will look. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
+Pick a style, the notch's shape, with the customize button at the top of the open notch, and a colour for it apart from that. Both change right away, and hovering one tries it on first. The same menu sets the closed notch's size (small, medium or large), Celsius or Fahrenheit, and what it shows: the time, the date, the weather, the CPU's and the GPU's temperatures, each battery by itself, or a thin song progress bar along its bottom edge. Each choice shows its value right now, and a small copy of the closed notch shows how it will look. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
 
 <div align="center"><img src="docs/customize.gif" width="460" alt="The customize menu: styles, colours, size and what the closed notch shows, changing the colour and style"></div>
 
@@ -88,7 +88,7 @@ programs.notch = {
 | Variable | NixOS option | What it does |
 |---|---|---|
 | `NOTCH_LAT`, `NOTCH_LON` | `latitude`, `longitude` | Where the weather is for. Unset, there is no weather. |
-| `NOTCH_UNITS` | `units` | `celsius` or `fahrenheit`. Default: from your locale, the same way it picks how the time and date look. |
+| `NOTCH_UNITS` | `units` | `celsius` or `fahrenheit` to start with. Default: Celsius. The °C / °F switch in the customize menu changes it at any time. |
 | `NOTCH_PLAYER` | `player` | Follow only this player, by part of its MPRIS name, such as `spotify`. Default: whichever music is playing; browser videos are skipped. |
 | `NOTCH_FONT` | `font` | Font of all text. Default: your desktop's font. |
 | `NOTCH_AT` | `monitor` | The monitor to start on, by its top left corner: `x,y`. Default: the first one. |

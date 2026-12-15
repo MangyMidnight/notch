@@ -14,6 +14,7 @@ Singleton {
     property alias colour: saved.colour // system, album or custom
     property alias custom: saved.custom // the custom colour, "#rrggbb"
     property alias show: saved.show
+    property alias tempUnit: saved.units // the °C / °F switch; see `units`
     property alias size: saved.size // of the closed notch: small, medium or large
     property alias pinned: saved.pinned // the lock: opens on a click only, not on hover
     property alias onTop: saved.onTop // closed, too, it stays above every window, full-screen games too
@@ -67,6 +68,7 @@ Singleton {
             property string custom: "#b763cb"
             property list<string> show: ["weather"]
             property string size: "small"
+            property string units: "" // celsius or fahrenheit; empty: NOTCH_UNITS, else celsius
             property bool pinned: false
             property bool onTop: false
             property string position: ""
@@ -338,7 +340,13 @@ Singleton {
     readonly property string weatherWord: ({ sunny: "Clear", clear_night: "Clear", partly_cloudy_day: "Partly cloudy",
         partly_cloudy_night: "Partly cloudy", foggy: "Fog", weather_snowy: "Snow", thunderstorm: "Thunderstorm",
         rainy: "Rain", cloud: "Cloudy", cloud_off: "No weather" })[weatherIcon]
-    function degrees(v) { return v === undefined || v === null ? "–" : Math.round(v) + "°"; }
+    // A weather temperature in the chosen unit; the weather may have been fetched in the other one.
+    function degrees(v) {
+        if (v === undefined || v === null) return "–";
+        const from = weather?.unit ?? units;
+        if (from !== units) v = units === "fahrenheit" ? v * 9 / 5 + 32 : (v - 32) * 5 / 9;
+        return Math.round(v) + "°";
+    }
 
     // ---- load: only read while something shows it
     property bool open: false
@@ -425,14 +433,15 @@ Singleton {
     readonly property string shortDate: locale.toString(now, shortDateFormat) // Tue, Dec 15
     readonly property string dayMonth: locale.toString(now, dayMonthFormat) // Dec 15
     readonly property string weekday: locale.toString(now, "dddd") // Tuesday
-    // NOTCH_UNITS, else Fahrenheit where the locale measures in US units, Celsius elsewhere.
+    // The °C / °F switch on the notch, else NOTCH_UNITS (the NixOS units option), else Celsius.
     readonly property string units: {
+        if (saved.units === "celsius" || saved.units === "fahrenheit") return saved.units;
         const u = (Quickshell.env("NOTCH_UNITS") || "").toLowerCase();
-        if (u) return /^(f|imperial)/.test(u) ? "fahrenheit" : "celsius";
-        return locale.measurementSystem === Locale.ImperialUSSystem ? "fahrenheit" : "celsius";
+        return /^(f|imperial)/.test(u) ? "fahrenheit" : "celsius";
     }
-    // Every temperature follows the weather's unit, which an OpenDeck weather key may have chosen.
-    readonly property bool fahrenheit: (weather?.unit ?? units) === "fahrenheit"
+    readonly property bool fahrenheit: units === "fahrenheit"
+    // A new unit: fetch the weather again at the next check (shown converted until then).
+    onUnitsChanged: if (isFinite(weatherDue)) weatherDue = 0
 
     // ---- small items beside the song. A nearly empty battery always shows.
     readonly property var chips: {
