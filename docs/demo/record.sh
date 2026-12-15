@@ -21,7 +21,7 @@ if [[ ${1:-} != --inside ]]; then
 output HEADLESS-1 resolution 2560x1440 scale 2 bg $work/wall.png fill
 default_border none
 seat seat0 hide_cursor 1
-exec bash "$0" --inside "$work" "$notch" ${*:-hero picker styles}
+exec bash "$0" --inside "$work" "$notch" ${*:-hero styles}
 EOF
   unset WAYLAND_DISPLAY DISPLAY SWAYSOCK
   WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
@@ -81,24 +81,6 @@ scene_hero() {
   sleep 2.4
   ipc view closed
   sleep 1.6
-  stop
-}
-
-scene_picker() {
-  ipc theme graphite
-  player Previous
-  sleep 1.5
-  record picker 640 460
-  sleep 0.3
-  ipc view picker
-  sleep 1.4
-  for t in island album outline progress bare graphite; do
-    ipc theme "$t"
-    sleep 1.1
-  done
-  sleep 0.3
-  ipc view closed
-  sleep 0.7
   stop
 }
 

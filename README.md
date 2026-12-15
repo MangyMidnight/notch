@@ -39,7 +39,7 @@ That's it. Move your mouse to the top of the screen.
 
 ## Styles
 
-Pick one with the palette button. It changes right away.
+Pick one with the palette button on the open notch. It changes right away. The same menu sets the notch's size and what it shows while closed: the time, the date, the weather, temperatures or batteries. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward), or pin it so it opens on a click instead of on hover.
 
 | | |
 |:-:|:-:|
@@ -47,15 +47,7 @@ Pick one with the palette button. It changes right away.
 | <img src="docs/style-album.gif" width="320" alt="Album colour theme"><br>Album colour: takes its colour from the cover | <img src="docs/style-island.gif" width="320" alt="Tiny island theme"><br>Tiny island |
 | <img src="docs/style-progress.gif" width="320" alt="Progress edge theme"><br>Progress edge | <img src="docs/style-bare.gif" width="320" alt="No shape theme"><br>No shape |
 
-## Make it yours
-
-<img src="docs/picker.gif" width="640" alt="The theme picker, changing the notch's theme live">
-
-- **Palette button**: theme, size, and what the closed notch shows
-- **Drag it** anywhere, onto any monitor. Near the bottom of a screen it opens upward.
-- **Pin button**: opens on a click instead of on hover
-
-### Weather and other settings
+## Weather and other settings
 
 Set where you are for the weather. Everything else is optional.
 
