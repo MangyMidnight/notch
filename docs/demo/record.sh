@@ -21,7 +21,7 @@ if [[ ${1:-} != --inside ]]; then
 output HEADLESS-1 resolution 2560x1440 scale 2 bg $work/wall.png fill
 default_border none
 seat seat0 hide_cursor 1
-exec bash "$0" --inside "$work" "$notch" ${*:-hero styles colours customize}
+exec bash "$0" --inside "$work" "$notch" ${*:-hero showcase}
 EOF
   unset WAYLAND_DISPLAY DISPLAY SWAYSOCK
   WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
@@ -131,6 +131,28 @@ scene_colours() {
     ipc colour "$c"
   done
   sleep 1.1
+  stop
+}
+
+# One loop of the closed notch changing style, colour, size and what it shows, for the README.
+scene_showcase() {
+  ipc view closed
+  ipc style graphite
+  ipc colour system
+  ipc size small
+  ipc items weather,cpu
+  sleep 1
+  record showcase 800 72
+  step() { sleep 1.5; for a in "$@"; do ipc ${a/=/ }; done; }
+  step colour=album
+  step style=outline colour=#4fb3ff
+  step size=medium items=time,weather,cpu,gpu
+  step style=progress colour=#ff9f5a
+  step style=island size=small items=weather
+  step style=bare colour=#5fd38d items=date,weather,cpu
+  step size=large
+  step style=graphite colour=system size=small items=weather,cpu
+  sleep 1.5
   stop
 }
 

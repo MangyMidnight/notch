@@ -37,6 +37,12 @@ That's it. Move your mouse to the top of the screen.
 
 > Needs a Wayland desktop: KDE Plasma, Hyprland, Sway, niri and most others work. GNOME and X11 don't.
 
+## Make it yours
+
+Five styles, any colour (your desktop's, the album's or your own), three sizes, and what the closed notch shows: all from the customize button on the open notch.
+
+<div align="center"><img src="docs/showcase.gif" width="560" alt="The closed notch changing style, colour, size and what it shows"></div>
+
 ## Weather and other settings
 
 Set where you are for the weather. Everything else is optional.
