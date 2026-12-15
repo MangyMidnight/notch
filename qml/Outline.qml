@@ -8,6 +8,7 @@ Item {
     property bool floating: false // dragged away from the top: a plain rounded bar
     property var theme
     property bool filling: true // the progress fill shows; the open notch hides it
+    property real veil: 0 // how far the theme's veil has come in, 0 to 1: only an open notch has one
     property real radius: 14
     property real e: theme.ear
     property color back: theme.back
@@ -16,7 +17,7 @@ Item {
     Behavior on back { ColorAnimation { duration: 220 } }
     Behavior on line { ColorAnimation { duration: 220 } }
     readonly property real r: Math.min(radius, height / 2)
-    readonly property real i: theme.line.a > 0 ? 0.5 : 0 // keeps the line on whole pixels
+    readonly property real i: theme.line.a > 0 || veil > 0 ? 0.5 : 0 // keeps the line on whole pixels
 
     // The shape, in one colour and with or without its line.
     component Body: Item {
@@ -55,6 +56,14 @@ Item {
         }
     }
 
+    // Under the notch's own back, which is see-through in the one style that is veiled. A faint light
+    // edge keeps its shape where the veil meets a dark background.
+    Body {
+        visible: root.theme.veiled && opacity > 0
+        opacity: root.veil
+        fill: root.theme.veil
+        stroke: Qt.alpha("#ffffff", 0.09)
+    }
     Body { fill: root.back; stroke: root.line }
     Item {
         // as far across as the song has played (a sample in previews when nothing plays)

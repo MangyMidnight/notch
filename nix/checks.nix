@@ -24,8 +24,9 @@
         touch $out
       '';
 
-  # Starts the notch in a sway without a screen, opens it, goes through every style and the
-  # picker, and fails on any QML error: a mistyped name, a missing property, a broken binding.
+  # Starts the notch in a sway without a screen, opens it, goes through every style, the
+  # picker and its Sources tab (setting a rule), clones it and closes the clone, and fails on any
+  # QML error: a mistyped name, a missing property, a broken binding.
   start =
     pkgs.runCommand "notch-start"
       {
@@ -62,8 +63,31 @@
         done
         notch ipc call notch view picker
         sleep 0.5
+        # The Sources tab, and a rule for a player that hasn't played yet: it is kept all the same.
+        notch ipc call notch view sources
+        sleep 0.5
+        [ -z "$(notch ipc call notch rule vlc block)" ] || { echo "Setting a rule failed"; exit 1; }
+        notch ipc call notch rule firefox/youtube.com block
+        notch ipc call notch sources | grep -q '^firefox/youtube.com block' || { echo "The site's rule is not listed"; exit 1; }
+        sleep 0.5
         notch ipc call notch view closed
         sleep 1
+        # Clones the notch (beside it: there is one monitor), changes the clone alone, closes it.
+        notch ipc call notch clone 1
+        sleep 2.5
+        [ "$(notch ipc call notch list | wc -l)" = 2 ] || { echo "Cloning made no second notch"; exit 1; }
+        notch ipc call notch at 2 style island
+        notch ipc call notch at 2 view open
+        sleep 0.5
+        notch ipc call notch close 2
+        sleep 1.5
+        [ "$(notch ipc call notch list | wc -l)" = 1 ] || { echo "Closing left the clone"; exit 1; }
+        grep -q '"rule": "block"' $XDG_STATE_HOME/notch/settings.json || { echo "The sources' rules were not saved"; exit 1; }
+        # Closing the last notch closes the notch, which keeps it saved to come back as it was.
+        notch ipc call notch close 1
+        sleep 1.5
+        if notch ipc call notch list >/dev/null 2>&1; then echo "Closing the last notch left the notch running"; exit 1; fi
+        grep -q '"notches"' $XDG_STATE_HOME/notch/settings.json || { echo "The notches were not saved"; exit 1; }
         sed 's/\x1b\[[0-9;]*m//g' notch.log > clean.log
         if grep -E 'ERROR|TypeError|ReferenceError|is not defined|Unable to assign|Cannot assign|Binding loop' clean.log; then
           echo "The notch has QML errors"

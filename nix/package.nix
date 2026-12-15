@@ -47,8 +47,26 @@ writeShellApplication {
       coreutils
       cava
     ])
+    (tool "notch-running" [
+      quickshell
+      gawk
+    ])
   ];
-  text = ''exec quickshell -p "''${NOTCH_QML:-${qml}}" "$@"'';
+  # Only one notch per desktop: see notch.in.
+  text = ''
+    case ''${1:--} in
+    -*)
+      if notch-running; then
+        echo "notch is already running on this desktop" >&2
+        exit 0
+      fi
+      ;;
+    esac
+    # The portal warning about "org.quickshell": harmless, hidden (see notch.in).
+    QT_LOGGING_RULES="qt.qpa.services.warning=false''${QT_LOGGING_RULES:+;$QT_LOGGING_RULES}"
+    export QT_LOGGING_RULES
+    exec quickshell -p "''${NOTCH_QML:-${qml}}" "$@"
+  '';
   derivationArgs.version = version;
   meta = {
     description = "A notch at the top of the screen: music, weather, temperatures and batteries";

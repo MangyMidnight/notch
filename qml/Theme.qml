@@ -1,5 +1,5 @@
-// How the notch looks: a style (its shape) and, apart from it, a colour.
-// `style` and `colour` pick them; everything else follows from those.
+// How the notch looks: a style (its shape) and, apart from it, a colour; for one notch also its
+// size and what it shows. Everything else follows from those.
 import QtQuick
 
 QtObject {
@@ -7,6 +7,10 @@ QtObject {
     // "system": the desktop's accent. "album": the cover's colour. "custom": `custom`.
     property string colour: "system"
     property color custom: "#b763cb"
+    property string size: "small" // of the closed notch
+    property var show: [] // what the closed notch shows, as in Choices
+    readonly property real scale: ({ small: 1, medium: 1.35, large: 1.75 })[size] ?? 1
+    readonly property var chips: Info.chipsFor(show)
 
     readonly property bool album: colour === "album"
     // The desktop's background and text are used too while they are dark; a light scheme
@@ -24,6 +28,14 @@ QtObject {
     readonly property color back: style === "bare" ? "transparent" : style === "outline" ? "#000000"
         : album ? Info.shade(0.24, 0.6) : deskDark ? desk.back : "#1f1f1f"
     readonly property color line: style === "outline" ? deep : "transparent"
+    // With no shape of its own the notch is see-through, which is the point while it is closed; open,
+    // its words would sit on whatever is behind it. So the open notch gets a veil: a dark, see-through
+    // tint with a breath of the colour in it, dark enough for the white words on a white window and
+    // still showing what is behind. Every other style has a back of its own. Faint on purpose: the point of
+    // this style is seeing what is behind, so the veil only takes the edge off a bright window.
+    readonly property bool veiled: style === "bare"
+    readonly property color veilTint: Qt.tint("#101014", Qt.alpha(accent, 0.1))
+    readonly property color veil: Qt.alpha(veilTint, 0.34)
     readonly property color text: deskDark && filled ? desk.text : "#ffffff"
     readonly property color soft: album ? Info.shade(0.84, 0.35) : deskDark && filled && desk.soft ? desk.soft : "#b4b4b4"
     readonly property color warn: "#ffb454"
@@ -34,7 +46,7 @@ QtObject {
     readonly property int bars: style === "island" ? 7 : 4
     // A tint of the colour fills the notch from the left as the song plays.
     readonly property bool fill: style === "progress"
-    readonly property bool edge: Info.show.includes("progress") // the thin line: a choice for every style
+    readonly property bool edge: show.includes("progress") // the thin line: a choice for every style
 
     readonly property var styles: [
         { id: "graphite", name: "Graphite" },

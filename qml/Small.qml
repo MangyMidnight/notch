@@ -8,7 +8,7 @@ Item {
     property bool ownCover: true // the real notch draws one that grows as it opens
     property bool sample: false // previews need something to show when no music is open
     readonly property bool song: Info.hasSong || sample
-    readonly property real k: sample ? 1 : Info.scale // the chosen size; previews stay small to fit their tiles
+    readonly property real k: sample ? 1 : theme.scale // the chosen size; previews stay small to fit their tiles
     implicitWidth: row.implicitWidth + 28 * k + theme.ear * 2
     implicitHeight: Math.round(36 * k)
 
@@ -74,7 +74,7 @@ Item {
         }
         Repeater {
             id: chips
-            model: root.sample ? [] : Info.chips
+            model: root.sample ? [] : root.theme.chips
             Row {
                 id: chip
                 required property var modelData
