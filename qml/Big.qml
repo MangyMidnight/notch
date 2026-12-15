@@ -18,49 +18,36 @@ Column {
         onWheel: e => Info.setVolume(Info.volume + e.angleDelta.y / 120 * 0.05)
     }
 
+    // How far the song sits below the top, so the cover in shell.qml can follow.
+    readonly property real lead: bar.height + spacing
+
+    // Stay on top, lock and customize: small icons together in the middle of the top.
     Item {
+        id: bar
         width: parent.width
-        height: 60
+        height: 22
         opacity: reveal.at(0)
-        transform: Rise { part: reveal.at(0) }
-        // The cover itself is in shell.qml, as it grows out of the closed notch.
-        MouseArea { width: 60; height: 60; enabled: Info.hasSong; onClicked: if (Info.player?.canRaise) Info.player.raise() }
-        Column {
-            anchors { left: parent.left; leftMargin: Info.hasSong ? 72 : 0; right: tools.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-            Label {
-                width: parent.width
-                font.pixelSize: 17
-                text: Info.hasSong ? Info.title : Qt.formatDate(Info.now, "dddd, MMMM d")
-                color: root.theme.text
-            }
-            Label {
-                width: parent.width
-                font.pixelSize: 13
-                text: Info.hasSong ? Info.artist : Info.player || !Info.playerName ? "Nothing playing" : Info.playerName + " is closed"
-                color: root.theme.soft
-            }
-        }
-        // Small buttons, one above another, so the song's title keeps the room.
-        Column {
+        Row {
             id: tools
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 2
             RoundButton {
                 id: topButton
                 icon: "flip_to_front"
-                size: 20
-                iconColor: Info.onTop ? root.theme.accent : root.theme.soft
+                size: 22
+                iconColor: Info.onTop ? root.theme.accent : Qt.alpha(root.theme.soft, 0.6)
                 onClicked: Info.onTop = !Info.onTop
             }
             RoundButton {
                 id: lockButton
                 icon: Info.pinned ? "lock" : "lock_open"
-                size: 20
-                iconColor: Info.pinned ? root.theme.accent : root.theme.soft
+                size: 22
+                iconColor: Info.pinned ? root.theme.accent : Qt.alpha(root.theme.soft, 0.6)
                 onClicked: Info.pinned = !Info.pinned
             }
-            RoundButton { id: themeButton; icon: "palette"; size: 20; iconColor: root.theme.soft; onClicked: root.pickTheme() }
+            RoundButton { id: themeButton; icon: "tune"; size: 22; iconColor: Qt.alpha(root.theme.soft, 0.6); onClicked: root.pickTheme() }
         }
-        // What the button under the mouse does, beside it, in the theme's colours.
+        // What the icon under the mouse does, beside the icons, in the theme's colours.
         Rectangle {
             id: tip
             readonly property Item over: topButton.hovered ? topButton : lockButton.hovered ? lockButton
@@ -70,19 +57,17 @@ Column {
             onOverChanged: if (over) at = over; else ready = false
             Component.onCompleted: if (over) at = over
             readonly property string words: at === topButton ? "Stay on top, games too"
-                : at === lockButton ? "Open on a click only" : "Themes and settings"
+                : at === lockButton ? "Open on a click only" : "Customize"
             readonly property var on: at === topButton ? Info.onTop : at === lockButton ? Info.pinned : null
+            // Shows after a moment, so passing over the icons doesn't flash it.
+            Timer { interval: 250; running: !!tip.over && !tip.ready; onTriggered: tip.ready = true }
             opacity: over && ready ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
-            // Shows after a moment, so passing over the buttons doesn't flash it.
-            Timer { interval: 250; running: !!tip.over && !tip.ready; onTriggered: tip.ready = true }
-            anchors { right: tools.left; rightMargin: 6 }
-            y: tools.y + at.y + (at.height - height) / 2
-            Behavior on y { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-            width: tipRow.implicitWidth + 18
-            height: 24
-            radius: 12
+            anchors { left: tools.right; leftMargin: 6; verticalCenter: tools.verticalCenter }
+            width: tipRow.implicitWidth + 16
+            height: 22
+            radius: 11
             color: root.theme.back.a > 0.5 ? Qt.lighter(root.theme.back, 1.6) : "#2a2a2a"
             border.width: 1
             border.color: Qt.alpha(root.theme.accent, 0.5)
@@ -90,16 +75,43 @@ Column {
                 id: tipRow
                 anchors.centerIn: parent
                 spacing: 6
-                Label { anchors.verticalCenter: parent.verticalCenter; text: tip.words; font.pixelSize: 12; color: root.theme.text }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: tip.words; font.pixelSize: 11; color: root.theme.text }
                 Rectangle {
                     visible: tip.on !== null
                     anchors.verticalCenter: parent.verticalCenter
                     width: stateText.implicitWidth + 10
-                    height: 16
-                    radius: 8
+                    height: 15
+                    radius: 7.5
                     color: tip.on ? root.theme.accent : "#30ffffff"
                     Label { id: stateText; anchors.centerIn: parent; text: tip.on ? "On" : "Off"; font.pixelSize: 10; color: tip.on ? "#141414" : root.theme.soft }
                 }
+            }
+        }
+    }
+
+    Item {
+        width: parent.width
+        height: 60
+        opacity: reveal.at(0)
+        transform: Rise { part: reveal.at(0) }
+        // The cover itself is in shell.qml, as it grows out of the closed notch.
+        MouseArea { width: 60; height: 60; enabled: Info.hasSong; onClicked: if (Info.player?.canRaise) Info.player.raise() }
+        // A title or artist too long to fit slides to show its end, and back.
+        Column {
+            anchors { left: parent.left; leftMargin: Info.hasSong ? 72 : 0; right: parent.right; verticalCenter: parent.verticalCenter }
+            Scroll {
+                width: parent.width
+                running: root.shown
+                font.pixelSize: 17
+                text: Info.hasSong ? Info.title : Qt.formatDate(Info.now, "dddd, MMMM d")
+                color: root.theme.text
+            }
+            Scroll {
+                width: parent.width
+                running: root.shown
+                font.pixelSize: 13
+                text: Info.hasSong ? Info.artist : Info.player || !Info.playerName ? "Nothing playing" : Info.playerName + " is closed"
+                color: root.theme.soft
             }
         }
     }

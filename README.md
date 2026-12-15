@@ -39,15 +39,17 @@ That's it. Move your mouse to the top of the screen.
 
 ## Styles
 
-Pick one with the palette button on the open notch. It changes right away. The same menu sets the notch's size and what it shows while closed: the time, the date, the weather, temperatures, batteries, or a thin song progress bar along its bottom edge. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
+Pick one with the customize button at the top of the open notch. It changes right away. The same menu sets the notch's size and what it shows while closed: the time, the date, the weather, temperatures, batteries, or a thin song progress bar along its bottom edge. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
 
-Two small buttons above the palette are made for gaming (hover one to see what it does and whether it's on): **stay on top** keeps the closed notch above everything, full-screen games too, and the **lock** makes it open only when you click it, so it doesn't pop open while your mouse is near the top.
+The two icons beside it are made for gaming (hover one to see what it does and whether it's on): **stay on top** keeps the closed notch above everything, full-screen games too, and the **lock** makes it open only when you click it, so it doesn't pop open while your mouse is near the top.
 
 | | |
 |:-:|:-:|
 | <img src="docs/style-graphite.gif" width="320" alt="Graphite theme"><br>Graphite | <img src="docs/style-outline.gif" width="320" alt="Purple outline theme"><br>Purple outline |
 | <img src="docs/style-album.gif" width="320" alt="Album colour theme"><br>Album colour: takes its colour from the cover | <img src="docs/style-island.gif" width="320" alt="Tiny island theme"><br>Tiny island |
 | <img src="docs/style-progress.gif" width="320" alt="Progress edge theme"><br>Progress edge | <img src="docs/style-bare.gif" width="320" alt="No shape theme"><br>No shape |
+
+**System colours** follows your desktop: KDE's colour scheme (its accent, and its background and text while the scheme is dark), or GNOME's accent colour. Change it in the desktop's settings and the notch changes with it.
 
 ## Weather and other settings
 
@@ -107,7 +109,7 @@ If your desktop doesn't start `graphical-session.target` (Hyprland without uwsm,
 
 ```sh
 notch ipc call notch view open      # or picker, or closed
-notch ipc call notch theme island   # graphite, outline, bare, album, progress, island
+notch ipc call notch theme island   # graphite, outline, bare, album, progress, island, system
 notch ipc call notch top true       # stay on top of everything; false to stay behind windows
 notch ipc call notch lock true      # open on a click only
 ```

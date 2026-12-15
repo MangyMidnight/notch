@@ -185,7 +185,7 @@ ShellRoot {
                 opacity: notch.picking ? 0 : look.cover ? 1 : Math.min(1, notch.grow)
                 Behavior on opacity { NumberAnimation { duration: 150 } }
                 x: look.ear + 14 + 2 * notch.grow + inset
-                y: small.y + 7 + 9 * notch.grow
+                y: small.y + 7 + (9 + big.lead) * notch.grow
                 size: 22 + 38 * notch.grow
             }
             Big {

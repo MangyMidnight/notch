@@ -73,7 +73,7 @@ stop() {
 scene_hero() {
   ipc theme graphite
   sleep 1
-  record hero 640 330
+  record hero 640 370
   sleep 1
   ipc view open
   sleep 2.6
