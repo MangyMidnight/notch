@@ -105,7 +105,8 @@ Singleton {
     function isMusic(p) {
         const name = (p.dbusName + " " + p.identity).toLowerCase();
         if (viewers.some(v => name.includes(v))) return false;
-        return !browsers.some(b => name.includes(b)) || !!p.trackAlbum;
+        // Plasma's browser integration fills in the site's address as the album of any video.
+        return !browsers.some(b => name.includes(b)) || (!!p.trackAlbum && !/^[a-z]+:\/\//i.test(p.trackAlbum));
     }
     // Playing, then paused, then stopped with a track, then nothing to show.
     function rank(p) {
