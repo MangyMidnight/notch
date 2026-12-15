@@ -49,8 +49,6 @@ The two icons beside it are made for gaming (hover one to see what it does and w
 | <img src="docs/style-album.gif" width="320" alt="Album colour theme"><br>Album colour: takes its colour from the cover | <img src="docs/style-island.gif" width="320" alt="Tiny island theme"><br>Tiny island |
 | <img src="docs/style-progress.gif" width="320" alt="Progress edge theme"><br>Progress edge | <img src="docs/style-bare.gif" width="320" alt="No shape theme"><br>No shape |
 
-**System colours** follows your desktop: KDE's colour scheme (its accent, and its background and text while the scheme is dark), or GNOME's accent colour. Change it in the desktop's settings and the notch changes with it.
-
 ## Weather and other settings
 
 Set where you are for the weather. Everything else is optional.
@@ -109,7 +107,7 @@ If your desktop doesn't start `graphical-session.target` (Hyprland without uwsm,
 
 ```sh
 notch ipc call notch view open      # or picker, or closed
-notch ipc call notch theme island   # graphite, outline, bare, album, progress, island, system
+notch ipc call notch theme island   # graphite, outline, bare, album, progress, island
 notch ipc call notch top true       # stay on top of everything; false to stay behind windows
 notch ipc call notch lock true      # open on a click only
 ```
