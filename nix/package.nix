@@ -28,9 +28,20 @@ writeShellApplication {
   name = "notch";
   runtimeInputs = [
     quickshell
-    (tool "notch-stats" [ coreutils gawk ])
-    (tool "notch-weather" [ coreutils curl findutils jq ])
-    (tool "notch-art" [ coreutils curl ])
+    (tool "notch-stats" [
+      coreutils
+      gawk
+    ])
+    (tool "notch-weather" [
+      coreutils
+      curl
+      findutils
+      jq
+    ])
+    (tool "notch-art" [
+      coreutils
+      curl
+    ])
   ];
   text = ''exec quickshell -p "''${NOTCH_QML:-${qml}}" "$@"'';
   derivationArgs.version = version;

@@ -21,16 +21,23 @@ in
     };
     latitude = optional (types.either types.float types.str) 40.71 "Latitude for the weather.";
     longitude = optional (types.either types.float types.str) (-74.01) "Longitude for the weather.";
-    units = mkOption {
-      type = types.enum [ "celsius" "fahrenheit" ];
-      default = "celsius";
-      description = "Temperature units for the weather.";
-    };
-    player = optional types.str "spotify" "Follow only this player, by part of its MPRIS name. Null: whichever music is playing; browser videos are skipped.";
+    units = optional (types.enum [
+      "celsius"
+      "fahrenheit"
+    ]) "fahrenheit" "Temperature units. Null: from the locale, Fahrenheit where it uses US units.";
+    player =
+      optional types.str "spotify"
+        "Follow only this player, by part of its MPRIS name. Null: whichever music is playing; browser videos are skipped.";
     font = optional types.str "Inter" "Font of all text. Null: the desktop's own.";
-    monitor = optional types.str "0,0" ''Which monitor until it is dragged elsewhere: its top left corner, "x,y".'';
-    headset = optional types.str "Arctis" "Part of a device's model name, to show it as a headset when it says it is something else.";
-    mouse = optional types.str "PRO X" "Part of a device's model name, to show it as a mouse when it says it is something else.";
+    monitor =
+      optional types.str "0,0"
+        ''Which monitor until it is dragged elsewhere: its top left corner, "x,y".'';
+    headset =
+      optional types.str "Arctis"
+        "Part of a device's model name, to show it as a headset when it says it is something else.";
+    mouse =
+      optional types.str "PRO X"
+        "Part of a device's model name, to show it as a mouse when it says it is something else.";
     environment = mkOption {
       type = types.attrsOf types.str;
       default = { };

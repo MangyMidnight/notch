@@ -78,7 +78,7 @@ programs.notch = {
 | Variable | NixOS option | What it does |
 |---|---|---|
 | `NOTCH_LAT`, `NOTCH_LON` | `latitude`, `longitude` | Where the weather is for. Unset, there is no weather. |
-| `NOTCH_UNITS` | `units` | `celsius` (default) or `fahrenheit` |
+| `NOTCH_UNITS` | `units` | `celsius` or `fahrenheit`. Default: from your locale, the same way it picks how the time and date look. |
 | `NOTCH_PLAYER` | `player` | Follow only this player, by part of its MPRIS name, such as `spotify`. Default: whichever music is playing; browser videos are skipped. |
 | `NOTCH_FONT` | `font` | Font of all text. Default: your desktop's font. |
 | `NOTCH_AT` | `monitor` | The monitor to start on, by its top left corner: `x,y`. Default: the first one. |

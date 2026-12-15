@@ -7,7 +7,7 @@ arch=(any)
 url='https://github.com/gotoel/notch'
 license=(MIT)
 depends=(quickshell ttf-material-symbols-variable bash coreutils curl findutils gawk jq systemd)
-optdepends=('upower: headset and mouse batteries'
+optdepends=('upower: batteries of wireless devices: headset, mouse, controller, phone and more'
             'nvidia-utils: load and temperature of Nvidia cards')
 makedepends=(git make)
 provides=(notch)

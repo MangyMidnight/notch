@@ -1,9 +1,20 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   common = import ./common.nix { inherit lib pkgs; };
   cfg = config.programs.notch;
   # /usr/bin too, for Home Manager on other distributions.
-  path = lib.concatMapStringsSep ":" (p: "${p}/bin") (common.path ++ [ "/usr/local" "/usr" ]);
+  path = lib.concatMapStringsSep ":" (p: "${p}/bin") (
+    common.path
+    ++ [
+      "/usr/local"
+      "/usr"
+    ]
+  );
 in
 {
   options.programs.notch = common.options;

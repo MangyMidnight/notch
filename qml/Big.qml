@@ -103,7 +103,7 @@ Column {
                 width: parent.width
                 running: root.shown
                 font.pixelSize: 17
-                text: Info.hasSong ? Info.title : Qt.formatDate(Info.now, "dddd, MMMM d")
+                text: Info.hasSong ? Info.title : Info.longDate
                 color: root.theme.text
             }
             Scroll {
@@ -238,8 +238,8 @@ Column {
         Fact { order: 2; icon: Info.weatherIcon; head: Info.degrees(Info.weather?.temp); note: Info.weatherWord }
         Fact { order: 3; icon: "device_thermostat"; head: Info.degrees(Info.weather?.high) + " / " + Info.degrees(Info.weather?.low); note: "High / low" }
         Fact { order: 4; icon: "water_drop"; head: Info.weather ? (Info.weather.rain ?? 0) + "%" : "–"; note: "Rain today" }
-        Fact { order: 3; icon: "memory"; head: Info.unit(1, "°C"); note: "CPU " + Info.unit(0, "%") }
-        Fact { order: 4; icon: "developer_board"; head: Info.unit(4, "°C"); note: "GPU " + Info.unit(3, "%") }
+        Fact { order: 3; icon: "memory"; head: Info.heat(1, true); note: "CPU " + Info.unit(0, "%") }
+        Fact { order: 4; icon: "developer_board"; head: Info.heat(4, true); note: "GPU " + Info.unit(3, "%") }
         Fact { order: 5; icon: "storage"; head: Info.unit(2, "%"); note: "Memory" }
         Repeater {
             model: Info.batteries
@@ -253,6 +253,6 @@ Column {
                 warn: Info.low(modelData)
             }
         }
-        Fact { order: 6; icon: "calendar_today"; head: Qt.formatDate(Info.now, "MMM d"); note: Qt.formatDate(Info.now, "dddd") }
+        Fact { order: 6; icon: "calendar_today"; head: Info.dayMonth; note: Info.weekday }
     }
 }

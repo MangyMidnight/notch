@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   common = import ./common.nix { inherit lib pkgs; };
   cfg = config.programs.notch;

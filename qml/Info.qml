@@ -166,21 +166,38 @@ Singleton {
 
     // ---- weather
     property var weather: null
+    property real weatherAt: 0 // when it was fetched, in ms
+    property real weatherDue: 0 // when to fetch it next; Infinity when no place is set
     Process {
         id: weatherRun
         command: ["notch-weather"]
+        environment: ({ NOTCH_UNITS: info.units })
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
-                try { info.weather = JSON.parse(text); } catch (e) {}
+                try {
+                    info.weather = JSON.parse(text);
+                    info.weatherAt = Date.now();
+                } catch (e) {}
             }
         }
-        onExited: code => {
-            weatherNext.interval = code === 0 ? 900000 : 60000;
-            weatherNext.restart();
+        // Every 15 minutes, as often as Open-Meteo renews it. A minute after a failure. Never
+        // again when no place is set (exit 3): that needs a restart anyway.
+        onExited: code => info.weatherDue = code === 3 ? Infinity : Date.now() + (code === 0 ? 15 : 1) * 60000
+    }
+    // Checked against the clock, not counted down: timers stop while the computer sleeps, so a
+    // 15-minute timer could leave hours-old weather after waking. This way it is fetched within
+    // 20 seconds of waking. Weather that couldn't be renewed for two hours is no longer shown.
+    Timer {
+        interval: 20000
+        running: true
+        repeat: true
+        onTriggered: {
+            const t = Date.now();
+            if (!weatherRun.running && t >= info.weatherDue) weatherRun.running = true;
+            if (info.weather && t - info.weatherAt > 7200000) info.weather = null;
         }
     }
-    Timer { id: weatherNext; onTriggered: weatherRun.running = true }
     readonly property string weatherIcon: {
         if (!weather) return "cloud_off";
         const c = weather.code;
@@ -205,6 +222,13 @@ Singleton {
         stdout: SplitParser { onRead: line => info.load = line.trim().split(/\s+/) }
     }
     function unit(i, u) { return load[i] === undefined || load[i] === "-" ? "–" : load[i] + u; }
+    // The CPU's or GPU's temperature (load[1] or load[4], read in °C) in the shown unit.
+    // `long` adds C or F, for where it stands alone.
+    function heat(i, long) {
+        const v = Number(load[i]);
+        if (load[i] === undefined || load[i] === "-" || isNaN(v)) return "–";
+        return Math.round(fahrenheit ? v * 9 / 5 + 32 : v) + (long ? (fahrenheit ? "°F" : "°C") : "°");
+    }
 
     // ---- batteries
     // Every battery UPower knows: mice, keyboards, controllers, headsets, phones, the laptop's own.
@@ -259,16 +283,39 @@ Singleton {
     SystemClock { id: time; precision: SystemClock.Minutes }
     readonly property date now: time.date
 
+    // ---- time, date and units as the system's locale writes them (LANG, LC_TIME, LC_MEASUREMENT)
+    readonly property var locale: Qt.locale()
+    // The locale's long date without its year: "Tuesday, December 15", "Dienstag, 15. Dezember",
+    // "martes, 15 de diciembre". Then with short names, then without the weekday.
+    function trimmed(f) { return f.replace(/^[\s,.\/-]+|[\s,.\/-]+$/g, ""); }
+    readonly property string longDateFormat: trimmed(locale.dateFormat(Locale.LongFormat)
+        .replace(/(\s*'[^']*')?[\s,.\/-]*y+[年년]?(\s*'[^']*'\.?)?/, ""))
+    readonly property string shortDateFormat: longDateFormat.replace("dddd", "ddd").replace("MMMM", "MMM")
+    readonly property string dayMonthFormat: trimmed(shortDateFormat.replace(/ddd[\s,]*/, ""))
+    readonly property string timeText: now.toLocaleTimeString(locale, Locale.ShortFormat) // 3:40 PM, 15:40
+    readonly property string longDate: locale.toString(now, longDateFormat) // Tuesday, December 15
+    readonly property string shortDate: locale.toString(now, shortDateFormat) // Tue, Dec 15
+    readonly property string dayMonth: locale.toString(now, dayMonthFormat) // Dec 15
+    readonly property string weekday: locale.toString(now, "dddd") // Tuesday
+    // NOTCH_UNITS, else Fahrenheit where the locale measures in US units, Celsius elsewhere.
+    readonly property string units: {
+        const u = (Quickshell.env("NOTCH_UNITS") || "").toLowerCase();
+        if (u) return /^(f|imperial)/.test(u) ? "fahrenheit" : "celsius";
+        return locale.measurementSystem === Locale.ImperialUSSystem ? "fahrenheit" : "celsius";
+    }
+    // Every temperature follows the weather's unit, which an OpenDeck weather key may have chosen.
+    readonly property bool fahrenheit: (weather?.unit ?? units) === "fahrenheit"
+
     // ---- small items beside the song. A nearly empty battery always shows.
     readonly property var chips: {
         const out = [];
-        const date = { icon: "calendar_today", text: Qt.formatDate(now, "ddd, MMM d") };
-        if (show.includes("time")) out.push({ icon: "schedule", text: Qt.formatTime(now, "h:mm AP") });
+        const date = { icon: "calendar_today", text: shortDate };
+        if (show.includes("time")) out.push({ icon: "schedule", text: timeText });
         if (show.includes("date")) out.push(date);
         if (show.includes("weather") && weather) out.push({ icon: weatherIcon, text: degrees(weather.temp) });
         if (show.includes("temps")) {
-            out.push({ icon: "memory", text: unit(1, "°") });
-            out.push({ icon: "developer_board", text: unit(4, "°") });
+            out.push({ icon: "memory", text: heat(1, false) });
+            out.push({ icon: "developer_board", text: heat(4, false) });
         }
         const all = show.includes("batteries");
         for (const b of batteries)

@@ -6,7 +6,8 @@
   outputs =
     { self, nixpkgs }:
     let
-      forAll = f: nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (s: f nixpkgs.legacyPackages.${s});
+      forAll =
+        f: nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (s: f nixpkgs.legacyPackages.${s});
     in
     {
       packages = forAll (pkgs: rec {
@@ -17,5 +18,13 @@
       nixosModules.default = ./nix/nixos.nix;
       homeManagerModules.default = ./nix/home-manager.nix;
       formatter = forAll (pkgs: pkgs.nixfmt);
+      checks = forAll (
+        pkgs:
+        import ./nix/checks.nix {
+          inherit pkgs;
+          notch = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          src = ./.;
+        }
+      );
     };
 }

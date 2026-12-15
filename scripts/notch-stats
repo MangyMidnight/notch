@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every 3 seconds: CPU %, CPU °C, memory %, GPU %, GPU °C. "-" means unknown.
-# GPU: nvidia-smi when it is installed, otherwise an AMD card's own counters.
+# GPU: an Nvidia card through nvidia-smi when it is installed, otherwise an AMD card's own counters.
 set -euo pipefail
 
 cpu_temp=''
@@ -8,8 +8,28 @@ for d in /sys/class/hwmon/*; do
   case $(cat "$d/name" 2>/dev/null) in k10temp | zenpower | coretemp | cpu_thermal) cpu_temp=$d/temp1_input ;; esac
 done
 
+# Nvidia. A desktop card is read by one nvidia-smi that keeps running: starting one every few
+# seconds costs far more. A laptop card that powers itself down when idle is read only while it
+# is awake anyway, so the notch never wakes it and never keeps it awake.
+nvidia='' nvidia_pci=''
+if command -v nvidia-smi >/dev/null; then
+  nvidia=1
+  for d in /sys/bus/pci/devices/*; do
+    [[ $(<"$d/vendor") == 0x10de && $(<"$d/class") == 0x03* ]] || continue
+    if [[ $(<"$d/power/control") == auto ]]; then nvidia_pci=$d; fi
+    break
+  done
+fi
+query=(nvidia-smi -i 0 '--query-gpu=utilization.gpu,temperature.gpu' '--format=csv,noheader,nounits')
+nv_fd=''
+if [[ -n $nvidia && -z $nvidia_pci ]]; then
+  coproc NV { exec "${query[@]}" -lms 3000 2>/dev/null; }
+  nv_fd=${NV[0]}
+  trap 'kill "$NV_PID" 2>/dev/null || true' EXIT
+fi
+
 gpu_busy='' gpu_temp=''
-if ! command -v nvidia-smi >/dev/null; then
+if [[ -z $nvidia ]]; then
   for card in /sys/class/drm/card*/device; do
     [[ -r $card/gpu_busy_percent ]] || continue
     gpu_busy=$card/gpu_busy_percent
@@ -20,20 +40,42 @@ if ! command -v nvidia-smi >/dev/null; then
   done
 fi
 
+# "busy temp" from nvidia-smi's "busy, temp" (newer drivers give the temperature with decimals),
+# or nothing when the line isn't that.
+nv_pair() {
+  local busy temp
+  IFS=', ' read -r busy temp <<<"$1"
+  if [[ $busy =~ ^[0-9]+$ && $temp =~ ^([0-9]+)(\.([0-9]))? ]]; then
+    temp=${BASH_REMATCH[1]}
+    if [[ ${BASH_REMATCH[3]:-0} -ge 5 ]]; then temp=$((temp + 1)); fi
+    gpu="$busy $temp"
+  fi
+}
+
+# Sets `gpu`. Not run in $( ): the long-running nvidia-smi can't be read from a subshell.
+nv_line=''
 read_gpu() {
-  if command -v nvidia-smi >/dev/null; then
-    nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null |
-      awk -F, 'NR == 1 { printf "%d %d", $1, $2 }'
+  gpu='- -'
+  if [[ -n $nv_fd ]]; then
+    # Only the newest of the lines that came since the last time.
+    while IFS= read -r -t 0.01 -u "$nv_fd" line; do nv_line=$line; done
+    nv_pair "$nv_line"
+  elif [[ -n $nvidia_pci ]]; then
+    if [[ $(<"$nvidia_pci/power/runtime_status") == active ]]; then
+      nv_pair "$("${query[@]}" 2>/dev/null | head -n1)"
+    fi
   elif [[ -n $gpu_busy ]]; then
     local t=-
     if [[ -n $gpu_temp ]]; then t=$(($(<"$gpu_temp") / 1000)); fi
-    echo "$(<"$gpu_busy") $t"
+    gpu="$(<"$gpu_busy") $t"
   fi
 }
 
 read_cpu() { awk 'NR == 1 { print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6 }' /proc/stat; }
 read -r total idle < <(read_cpu)
 sleep 0.4
+# So the first line has the GPU too: nvidia-smi answers within a moment of starting.
+if [[ -n $nv_fd ]]; then IFS= read -r -t 1.5 -u "$nv_fd" nv_line || true; fi
 while true; do
   read -r t i < <(read_cpu)
   cpu=$((t > total ? 100 - 100 * (i - idle) / (t - total) : 0))
@@ -41,7 +83,7 @@ while true; do
   ram=$(awk '/^MemTotal/ { t = $2 } /^MemAvailable/ { a = $2 } END { printf "%d", 100 * (t - a) / t }' /proc/meminfo)
   temp=-
   if [[ -n $cpu_temp && -r $cpu_temp ]]; then temp=$(($(<"$cpu_temp") / 1000)); fi
-  gpu=$(read_gpu) || gpu=
-  echo "$cpu $temp $ram ${gpu:-- -}"
+  read_gpu
+  echo "$cpu $temp $ram $gpu"
   sleep 3
 done

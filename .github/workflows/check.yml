@@ -1,0 +1,20 @@
+# The same checks as `nix flake check` on your own machine: the package builds (with shellcheck
+# on the helper scripts), the launcher and Nix files pass their linters, and the notch starts in a
+# sway without a screen and goes through every style without a QML error.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - run: nix flake check -L
