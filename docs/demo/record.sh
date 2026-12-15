@@ -30,7 +30,8 @@ EOF
     name=$(basename "$clip" .mkv)
     mkdir -p "$work/$name"
     ffmpeg -loglevel error -i "$clip" -vf fps=50 "$work/$name/%04d.png"
-    gifski --quiet --fps 50 --quality 92 -o "$repo/docs/$name.gif" "$work/$name"/*.png
+    width=$(ffprobe -v error -select_streams v -show_entries stream=width -of csv=p=0 "$clip")
+    gifski --quiet --fps 50 --quality 92 --width "$width" -o "$repo/docs/$name.gif" "$work/$name"/*.png
   done
   ls -la "$repo"/docs/*.gif
   exit
