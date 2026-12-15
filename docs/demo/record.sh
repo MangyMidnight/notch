@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Records the README's GIFs on a hidden desktop: headless sway, a private D-Bus, a pretend
+# music player and the notch from this checkout. Nothing shows on your screen.
+#
+#   nix shell nixpkgs#{sway,wf-recorder,gifski,ffmpeg,dbus} \
+#     --impure --expr '(import <nixpkgs> {}).python3.withPackages (p: [p.dbus-next p.pillow])'
+#   docs/demo/record.sh [SCENE...]     # default: every scene; GIFs land in docs/
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/../.." && pwd)
+
+if [[ ${1:-} != --inside ]]; then
+  if [[ -n ${KEEP:-} ]]; then work=$KEEP && mkdir -p "$work"; else
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+  fi
+  notch=$(nix build --no-link --print-out-paths "$repo#notch")
+  python3 "$here/art.py" "$work"
+  cat >"$work/sway.conf" <<EOF
+output HEADLESS-1 resolution 2560x1440 scale 2 bg $work/wall.png fill
+default_border none
+seat seat0 hide_cursor 1
+exec bash "$0" --inside "$work" "$notch" ${*:-hero picker styles}
+EOF
+  unset WAYLAND_DISPLAY DISPLAY SWAYSOCK
+  WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
+    dbus-run-session --config-file="$(dirname "$(readlink -f "$(command -v dbus-daemon)")")/../share/dbus-1/session.conf" -- sway -c "$work/sway.conf" 2>"$work/sway.log" || { tail -20 "$work/sway.log"; exit 1; }
+  for clip in "$work"/*.mkv; do
+    name=$(basename "$clip" .mkv)
+    mkdir -p "$work/$name"
+    ffmpeg -loglevel error -i "$clip" -vf fps=50 "$work/$name/%04d.png"
+    gifski --quiet --fps 50 --quality 92 -o "$repo/docs/$name.gif" "$work/$name"/*.png
+  done
+  ls -la "$repo"/docs/*.gif
+  exit
+fi
+
+# ---- inside the hidden desktop
+work=$2 notch=$3
+shift 3
+log=$work/inside.log
+exec >>"$log" 2>&1
+
+export XDG_STATE_HOME=$work/state NOTCH_FONT="Segoe UI" NOTCH_LAT=40.71 NOTCH_LON=-74.01 NOTCH_UNITS=fahrenheit
+# Batteries are the real ones of this PC, if it has these.
+export NOTCH_HEADSET=${NOTCH_HEADSET:-Arctis} NOTCH_MOUSE=${NOTCH_MOUSE:-PRO X}
+python3 "$here/player.py" "$work" &
+sleep 1
+"$notch/bin/notch" &
+sleep 4
+
+ipc() { "$notch/bin/notch" ipc call notch "$@"; }
+player() {
+  dbus-send --session --type=method_call --dest=org.mpris.MediaPlayer2.spotify \
+    /org/mpris/MediaPlayer2 "org.mpris.MediaPlayer2.Player.$1"
+}
+
+# record NAME WIDTH HEIGHT: films the top centre of the screen until `stop`. The screen is
+# 1280x720 at twice the pixels, so the GIFs are sharp on high-density screens.
+record() {
+  wf-recorder -y -o HEADLESS-1 -r 50 -g "$(((1280 - $2) / 2)),0 $2x$3" -c libx264rgb -p crf=0 -p preset=ultrafast \
+    -f "$work/$1.mkv" &
+  rec=$!
+  sleep 0.6 # wf-recorder's first frames come late
+}
+stop() {
+  kill -INT "$rec"
+  wait "$rec" || true
+}
+
+scene_hero() {
+  ipc theme graphite
+  sleep 1
+  record hero 640 330
+  sleep 1.4
+  ipc view open
+  sleep 2.6
+  player Next
+  sleep 2.4
+  ipc view closed
+  sleep 1.6
+  stop
+}
+
+scene_picker() {
+  ipc theme graphite
+  player Previous
+  sleep 1.5
+  record picker 640 460
+  sleep 0.8
+  ipc view picker
+  sleep 1.6
+  for t in island album outline progress bare graphite; do
+    ipc theme "$t"
+    sleep 1.1
+  done
+  ipc view closed
+  sleep 0.6
+  for t in island album outline; do
+    ipc theme "$t"
+    sleep 1.3
+  done
+  ipc theme graphite
+  sleep 1
+  stop
+}
+
+# One short loop of the closed notch per theme, for the grid in the README.
+scene_styles() {
+  ipc view closed
+  for t in graphite outline bare album progress island; do
+    ipc theme "$t"
+    sleep 0.6
+    record "style-$t" 400 48
+    sleep 2
+    stop
+  done
+  ipc theme graphite
+}
+
+for s in "$@"; do "scene_$s"; done
+echo "recorded: $*"
+kill $(jobs -p) 2>/dev/null || true
+swaymsg exit

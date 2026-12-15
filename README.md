@@ -1,67 +1,101 @@
+<div align="center">
+
 # notch
 
-A notch at the top of your screen, made with [Quickshell](https://quickshell.org). It sits behind your windows while it is closed. Hover over it and it opens above them, with:
+**Your music, the weather and your PC, in a notch at the top of your screen.**
 
-- the song playing in Spotify (or another player), with cover, controls, seek and volume
-- the weather: now, high and low, chance of rain
-- CPU and GPU load and temperatures, memory
-- headset and mouse batteries
-- the date
+<img src="docs/hero.gif" width="640" alt="The notch opening to show the song, controls, weather, temperatures and batteries">
 
-The palette button picks one of six themes. The pin stops it from opening on hover, so it opens on a click only. You can drag it anywhere, onto any monitor. Near the bottom of a screen it opens upward.
+</div>
 
-## What it needs
-
-A Wayland desktop with the layer-shell protocol: KDE Plasma 6, Hyprland, Sway, niri, river and most others. **GNOME does not have it**, and X11 is not supported.
+It stays behind your windows until you hover over it. Then it opens on top of everything, with the song that's playing, player controls, the weather, CPU and GPU temperatures, and your headset and mouse batteries.
 
 ## Install
 
-### NixOS (flake)
-
-Add the flake to your inputs:
-
-```nix
-inputs.notch = {
-  url = "github:gotoel/notch";
-  inputs.nixpkgs.follows = "nixpkgs";
-};
-```
-
-Then add the module and turn it on. With NixOS alone:
-
-```nix
-# in nixosSystem { modules = [ ... ]; }
-inputs.notch.nixosModules.default
-{
-  programs.notch = {
-    enable = true;
-    latitude = 40.71;
-    longitude = -74.01;
-    units = "fahrenheit";
-  };
-}
-```
-
-Or with Home Manager, use `inputs.notch.homeManagerModules.default` and the same `programs.notch` options in your home configuration. Either way, it starts with your graphical session. All options are in [nix/common.nix](nix/common.nix).
-
-Only the package, without a service: `inputs.notch.packages.${system}.default`, or `inputs.notch.overlays.default` for `pkgs.notch`. To try it without installing anything:
-
-```sh
-nix run github:gotoel/notch
-```
-
-### CachyOS and Arch
+**CachyOS / Arch**
 
 ```sh
 git clone https://github.com/gotoel/notch
-cd notch/packaging/arch
-makepkg -si
+cd notch/packaging/arch && makepkg -si
 systemctl --user enable --now notch
 ```
 
-This installs `quickshell` and the icon font (`ttf-material-symbols-variable`) from the official repositories. Install `upower` too for the headset and mouse batteries.
+**NixOS**: add the flake, then turn it on.
 
-### Other distributions
+```nix
+# flake.nix
+inputs.notch.url = "github:gotoel/notch";
+
+# in your modules
+imports = [ inputs.notch.nixosModules.default ];   # or homeManagerModules.default
+programs.notch.enable = true;
+```
+
+**Just trying it?** Run `nix run github:gotoel/notch`.
+
+That's it. Move your mouse to the top of the screen.
+
+> Needs a Wayland desktop: KDE Plasma, Hyprland, Sway, niri and most others work. GNOME and X11 don't.
+
+## Styles
+
+Pick one with the palette button. It changes right away.
+
+| | |
+|:-:|:-:|
+| <img src="docs/style-graphite.gif" width="380" alt="Graphite theme"><br>Graphite | <img src="docs/style-outline.gif" width="380" alt="Purple outline theme"><br>Purple outline |
+| <img src="docs/style-album.gif" width="380" alt="Album colour theme"><br>Album colour: takes its colour from the cover | <img src="docs/style-island.gif" width="380" alt="Tiny island theme"><br>Tiny island |
+| <img src="docs/style-progress.gif" width="380" alt="Progress edge theme"><br>Progress edge | <img src="docs/style-bare.gif" width="380" alt="No shape theme"><br>No shape |
+
+## Make it yours
+
+<img src="docs/picker.gif" width="640" alt="The theme picker, changing the notch's theme live">
+
+- **Palette button**: theme, size, and what the closed notch shows
+- **Drag it** anywhere, onto any monitor. Near the bottom of a screen it opens upward.
+- **Pin button**: opens on a click instead of on hover
+
+### Weather and other settings
+
+Set where you are for the weather. Everything else is optional.
+
+**Arch and others:** put these in `~/.config/notch/env`, then run `systemctl --user restart notch`.
+
+```sh
+NOTCH_LAT=40.71
+NOTCH_LON=-74.01
+NOTCH_UNITS=fahrenheit
+```
+
+**NixOS:**
+
+```nix
+programs.notch = {
+  enable = true;
+  latitude = 40.71;
+  longitude = -74.01;
+  units = "fahrenheit";
+};
+```
+
+<details>
+<summary>All settings</summary>
+
+| Variable | NixOS option | What it does |
+|---|---|---|
+| `NOTCH_LAT`, `NOTCH_LON` | `latitude`, `longitude` | Where the weather is for. Unset, there is no weather. |
+| `NOTCH_UNITS` | `units` | `celsius` (default) or `fahrenheit` |
+| `NOTCH_PLAYER` | `player` | The player to follow: part of its MPRIS name. Default `spotify`. |
+| `NOTCH_FONT` | `font` | Font of all text. Default: your desktop's font. |
+| `NOTCH_AT` | `monitor` | The monitor to start on, by its top left corner: `x,y`. Default: the first one. |
+| `NOTCH_HEADSET`, `NOTCH_MOUSE` | `headset`, `mouse` | For a device that doesn't say what it is: part of its name, as `upower -d` shows it. |
+
+The weather is from [Open-Meteo](https://open-meteo.com), which needs no account. GPU numbers work on Nvidia and AMD cards. Choices made on the notch are kept in `~/.local/state/notch/settings.json`.
+
+</details>
+
+<details>
+<summary>Other distributions</summary>
 
 Install Quickshell, the Material Symbols Rounded font, `curl`, `jq` and `gawk`, then:
 
@@ -70,34 +104,22 @@ sudo make install PREFIX=/usr
 systemctl --user enable --now notch
 ```
 
-If the font is somewhere `make` doesn't look, give its path: `make install ICONS=/path/to/MaterialSymbolsRounded.ttf`.
+If your desktop doesn't start `graphical-session.target` (Hyprland without uwsm, for example), start `notch` from its autostart instead, such as `exec-once = notch`.
 
-If your desktop does not start `graphical-session.target` (Hyprland without uwsm, for example), start `notch` from its own autostart instead, such as `exec-once = notch` in Hyprland.
+</details>
 
-## Settings
-
-Themes, size, what the closed notch shows and where you dragged it are all set on the notch itself and saved in `~/.local/state/notch/settings.json`.
-
-The rest comes from environment variables. With the systemd service, copy [env.example](env.example) to `~/.config/notch/env` and restart the notch with `systemctl --user restart notch`. On NixOS, use the module's options instead.
-
-| Variable | Module option | What it does |
-|---|---|---|
-| `NOTCH_LAT`, `NOTCH_LON` | `latitude`, `longitude` | Where the weather is for. Unset, the notch shows "No weather". |
-| `NOTCH_UNITS` | `units` | `celsius` (default) or `fahrenheit` |
-| `NOTCH_PLAYER` | `player` | The player to follow: part of its MPRIS name. Default `spotify`. |
-| `NOTCH_FONT` | `font` | Font of all text. Default: your desktop's font. |
-| `NOTCH_AT` | `monitor` | The monitor to start on, by its top left corner, `x,y`. Default: the first one. |
-| `NOTCH_HEADSET`, `NOTCH_MOUSE` | `headset`, `mouse` | For a device that reports no type: part of its model name, as `upower -d` shows it. |
-
-The weather comes from [Open-Meteo](https://open-meteo.com), which needs no account or key. GPU numbers come from `nvidia-smi` on Nvidia cards, or from the driver's own counters on AMD cards.
-
-## Scripts
+<details>
+<summary>Scripting</summary>
 
 ```sh
-notch ipc call notch view open     # or picker, or closed
-notch ipc call notch theme island  # graphite, outline, bare, album, progress, island
+notch ipc call notch view open      # or picker, or closed
+notch ipc call notch theme island   # graphite, outline, bare, album, progress, island
 ```
 
-## License
+</details>
 
-[MIT](LICENSE)
+## Credits
+
+Made with [Quickshell](https://quickshell.org). Icons are [Material Symbols](https://fonts.google.com/icons). The songs and covers in the GIFs are made up; `docs/demo/record.sh` records them again.
+
+[MIT License](LICENSE)

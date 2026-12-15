@@ -1,0 +1,191 @@
+"""A pretend music player for recording the demo: MPRIS on D-Bus, made-up songs, no sound.
+
+    python3 player.py COVER_DIR
+Next and Previous change the song, as in a real player.
+"""
+import asyncio, sys, time
+from dbus_next import Variant
+from dbus_next.aio import MessageBus
+from dbus_next.service import PropertyAccess, ServiceInterface, dbus_property, method
+
+COVERS = sys.argv[1]
+SONGS = [
+    ("Paper Satellites", "Juniper Coast", 214),
+    ("Low Tide Radio", "The Quiet Arcade", 187),
+    ("Greenhouse Summer", "Mira Vale", 242),
+]
+
+
+class Root(ServiceInterface):
+    def __init__(self):
+        super().__init__("org.mpris.MediaPlayer2")
+
+    @dbus_property(access=PropertyAccess.READ)
+    def Identity(self) -> "s":
+        return "Demo"
+
+    @dbus_property(access=PropertyAccess.READ)
+    def CanRaise(self) -> "b":
+        return False
+
+    @dbus_property(access=PropertyAccess.READ)
+    def CanQuit(self) -> "b":
+        return False
+
+    @dbus_property(access=PropertyAccess.READ)
+    def HasTrackList(self) -> "b":
+        return False
+
+    @dbus_property(access=PropertyAccess.READ)
+    def SupportedUriSchemes(self) -> "as":
+        return []
+
+    @dbus_property(access=PropertyAccess.READ)
+    def SupportedMimeTypes(self) -> "as":
+        return []
+
+
+class Player(ServiceInterface):
+    def __init__(self):
+        super().__init__("org.mpris.MediaPlayer2.Player")
+        self.song = 0
+        self.playing = True
+        self.started = time.monotonic() - 71  # partway through, so the bar is not empty
+        self.paused_at = 0.0
+        self.volume = 0.7
+
+    def position(self):
+        return self.paused_at if not self.playing else time.monotonic() - self.started
+
+    def metadata(self):
+        title, artist, length = SONGS[self.song]
+        return {
+            "mpris:trackid": Variant("o", f"/demo/track/{self.song}"),
+            "mpris:length": Variant("x", length * 1_000_000),
+            "mpris:artUrl": Variant("s", f"file://{COVERS}/cover{self.song + 1}.png"),
+            "xesam:title": Variant("s", title),
+            "xesam:artist": Variant("as", [artist]),
+        }
+
+    def changed(self, *names):
+        values = {"Metadata": self.metadata(), "PlaybackStatus": self.PlaybackStatus, "Volume": self.volume}
+        self.emit_properties_changed({n: values[n] for n in names})
+
+    def go(self, step):
+        self.song = (self.song + step) % len(SONGS)
+        self.started = time.monotonic() - 3
+        self.changed("Metadata")
+
+    @method()
+    def Next(self):
+        self.go(1)
+
+    @method()
+    def Previous(self):
+        self.go(-1)
+
+    @method()
+    def PlayPause(self):
+        if self.playing:
+            self.paused_at = self.position()
+        else:
+            self.started = time.monotonic() - self.paused_at
+        self.playing = not self.playing
+        self.changed("PlaybackStatus")
+
+    @method()
+    def Play(self):
+        if not self.playing:
+            self.PlayPause()
+
+    @method()
+    def Pause(self):
+        if self.playing:
+            self.PlayPause()
+
+    @method()
+    def Stop(self):
+        self.Pause()
+
+    @method()
+    def Seek(self, offset: "x"):
+        pass
+
+    @method()
+    def SetPosition(self, track: "o", position: "x"):
+        pass
+
+    @dbus_property(access=PropertyAccess.READ)
+    def PlaybackStatus(self) -> "s":
+        return "Playing" if self.playing else "Paused"
+
+    @dbus_property(access=PropertyAccess.READ)
+    def Metadata(self) -> "a{sv}":
+        return self.metadata()
+
+    @dbus_property(access=PropertyAccess.READ)
+    def Position(self) -> "x":
+        return int(self.position() * 1_000_000)
+
+    @dbus_property()
+    def Volume(self) -> "d":
+        return self.volume
+
+    @Volume.setter
+    def Volume(self, v: "d"):
+        self.volume = max(0.0, min(1.0, v))
+
+    @dbus_property(access=PropertyAccess.READ)
+    def Rate(self) -> "d":
+        return 1.0
+
+    @dbus_property(access=PropertyAccess.READ)
+    def MinimumRate(self) -> "d":
+        return 1.0
+
+    @dbus_property(access=PropertyAccess.READ)
+    def MaximumRate(self) -> "d":
+        return 1.0
+
+    @dbus_property(access=PropertyAccess.READ)
+    def LoopStatus(self) -> "s":
+        return "None"
+
+    @dbus_property(access=PropertyAccess.READ)
+    def Shuffle(self) -> "b":
+        return False
+
+    @dbus_property(access=PropertyAccess.READ)
+    def CanGoNext(self) -> "b":
+        return True
+
+    @dbus_property(access=PropertyAccess.READ)
+    def CanGoPrevious(self) -> "b":
+        return True
+
+    @dbus_property(access=PropertyAccess.READ)
+    def CanPlay(self) -> "b":
+        return True
+
+    @dbus_property(access=PropertyAccess.READ)
+    def CanPause(self) -> "b":
+        return True
+
+    @dbus_property(access=PropertyAccess.READ)
+    def CanSeek(self) -> "b":
+        return True
+
+    @dbus_property(access=PropertyAccess.READ)
+    def CanControl(self) -> "b":
+        return True
+
+
+async def main():
+    bus = await MessageBus().connect()
+    bus.export("/org/mpris/MediaPlayer2", Root())
+    bus.export("/org/mpris/MediaPlayer2", Player())
+    await bus.request_name("org.mpris.MediaPlayer2.spotify")
+    await asyncio.Future()
+
+
+asyncio.run(main())
