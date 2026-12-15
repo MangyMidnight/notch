@@ -28,7 +28,7 @@ in
           "fahrenheit"
         ])
         "fahrenheit"
-        "Temperature units to start with; the °C / °F switch on the notch changes them. Null: Celsius.";
+        "The weather's temperature unit. Null: from the locale (LC_MEASUREMENT), Fahrenheit in the US. CPU and GPU temperatures are always °C.";
     player =
       optional types.str "spotify"
         "Follow only this player, by part of its MPRIS name. Null: whichever music is playing; browser videos are skipped.";

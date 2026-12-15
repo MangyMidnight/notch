@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The weather as one line of JSON, from open-meteo.com (free, no key).
 # Where: NOTCH_LAT and NOTCH_LON. Without them, the place set on an OpenDeck (Stream Deck) weather
-# key, if there is one. In NOTCH_UNITS (celsius or fahrenheit; the notch always passes the unit
-# chosen on it), else the OpenDeck key's units. Exits 3 when no place is set at all.
+# key, if there is one. In NOTCH_UNITS (celsius or fahrenheit; the notch always passes its
+# weather unit), else the OpenDeck key's units. Exits 3 when no place is set at all.
 set -euo pipefail
 
 if [[ -n ${NOTCH_LAT:-} && -n ${NOTCH_LON:-} ]]; then
