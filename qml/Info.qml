@@ -9,122 +9,334 @@ import Quickshell.Services.UPower
 Singleton {
     id: info
 
-    // ---- choices, kept in ~/.local/state/notch/settings.json
-    property alias style: saved.style // the shape: graphite, outline, bare, progress, island
-    property alias colour: saved.colour // system, album or custom
-    property alias custom: saved.custom // the custom colour, "#rrggbb"
-    property alias show: saved.show
-    property alias size: saved.size // of the closed notch: small, medium or large
-    property alias pinned: saved.pinned // the lock: opens on a click only, not on hover
-    property alias onTop: saved.onTop // closed, too, it stays above every window, full-screen games too
-    // Where it was dragged to. `edge` is its top, or its bottom when `up` (it then opens
-    // upwards). `centre` -1 is the middle; `monitor` is "x,y", empty for the main one.
-    readonly property var place: {
-        const p = saved.position.split(" ");
-        const ok = p.length === 4 && isFinite(p[1]) && isFinite(p[2]);
-        return ok ? { monitor: p[0], centre: Number(p[1]), edge: Number(p[2]), up: p[3] === "up" }
-                  : { monitor: "", centre: -1, edge: 0, up: false };
-    }
-    // One value on purpose: as separate ones, some were lost when several changed at once.
-    function setPlace(monitor, centre, edge, up) { saved.position = [monitor, centre, edge, up ? "up" : "down"].join(" "); }
-    readonly property real scale: ({ small: 1, medium: 1.35, large: 1.75 })[size] ?? 1
+    // ---- choices: each notch has its own (Choices.qml), kept in ~/.local/state/notch/settings.json as
+    // { "notches": [ { style, colour, custom, show, size, pinned, onTop, position, output }, ... ] }.
+    // The first notch's are also written at the top level, where they were before there could be
+    // several notches, so an older notch started again still finds its look. The players' rules
+    // ("sources", below) are kept beside them, once for all notches.
+    property var notches: []
+    onNotchesChanged: saveSoon() // one more or one fewer
     readonly property var styles: ["graphite", "outline", "bare", "progress", "island"]
-    // A style's name, a colour's (system, album, custom) or a colour itself ("#rrggbb").
-    // The old one-word themes work too: "album" is graphite in the cover's colour.
-    function pick(name) {
-        name = String(name).trim().toLowerCase();
-        if (/^#[0-9a-f]{6}$/.test(name)) { saved.custom = name; saved.colour = "custom"; }
-        else if (name === "system" || name === "album" || name === "custom") saved.colour = name;
-        else if (styles.includes(name)) saved.style = name;
-    }
-    // What the closed notch shows: "time", "date", "weather", "cpu", "gpu", "progress", and each
-    // battery by its key ("battery:" and its model). "batteries" is every battery, as it was before
-    // they could be chosen one by one; choosing one turns it into the batteries it stood for.
-    function shows(id) {
-        return show.includes(id) || (id.startsWith("battery:") && show.includes("batteries"));
-    }
-    function toggle(id) {
-        let list = saved.show;
-        if (id.startsWith("battery:") && list.includes("batteries"))
-            list = [...list.filter(x => x !== "batteries"), ...batteries.map(b => b.key)];
-        saved.show = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
-    }
+    property bool ready: false // read: from now on changes are saved
+    // No settings file yet: the notch has never run here, so it opens once by itself to be seen.
+    property bool firstRun: false
     FileView {
         id: settingsFile
         path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/notch/settings.json"
         blockLoading: true
         printErrors: false
-        // Saved a moment later, so changes made together are written once: a second write
-        // while one is under way is dropped, losing what it had.
-        onAdapterUpdated: saveSoon.restart()
-        onLoaded: info.upgrade()
-        onLoadFailed: info.upgrade() // no file yet: the defaults
-        JsonAdapter {
-            id: saved
-            property string theme: "" // before style and colour were apart; read once, below
-            property string style: ""
-            property string colour: "system"
-            property string custom: "#b763cb"
-            property list<string> show: ["weather"]
-            property string size: "small"
-            property bool pinned: false
-            property bool onTop: false
-            property string position: ""
+        onLoaded: info.read(text())
+        onLoadFailed: { info.firstRun = !info.ready; info.read(""); } // no file yet: one notch with the defaults
+    }
+    Component { id: maker; Choices {} }
+    // Read once, after the file has been (not on start: it may not be read yet). A file from
+    // before there could be several notches is the first notch's choices.
+    function read(text) {
+        if (ready) return;
+        let data = {};
+        try { data = JSON.parse(text) ?? {}; } catch (e) {}
+        const list = Array.isArray(data.notches) && data.notches.length ? data.notches : [data];
+        notches = list.map(n => maker.createObject(info, upgraded(n)));
+        sources = sourcesFrom(data.sources);
+        forgetOld();
+        ready = true;
+        saveSoon(); // in the new shape straight away
+    }
+    // Saved a moment later, so changes made together are written once: a second write
+    // while one is under way is dropped, losing what it had.
+    function saveSoon() { if (ready) saving.restart(); }
+    Timer {
+        id: saving
+        interval: 50
+        onTriggered: {
+            const all = info.notches.map(n => n.saved);
+            settingsFile.setText(JSON.stringify(Object.assign({}, all[0], { notches: all, sources: info.sources }), null, 4) + "\n");
         }
     }
-    Timer { id: saveSoon; interval: 50; onTriggered: settingsFile.writeAdapter() }
-    // Old settings, brought up to date once the file has been read (not on start: it may not be read yet).
-    function upgrade() {
+    // Old or hand-written choices, made right: only known names, of the right kind.
+    function upgraded(n) {
+        n = n && typeof n === "object" ? n : {};
+        const text = (v, fallback) => typeof v === "string" && v ? v : fallback;
+        let style = text(n.style, ""), colour = text(n.colour, "system");
         // One theme used to be both: "album" and "island" took the cover's colour.
-        if (!saved.style) {
-            const old = saved.theme;
-            saved.colour = old === "album" || old === "island" ? "album" : "system";
-            saved.style = styles.includes(old) ? old : "graphite";
+        if (!styles.includes(style)) {
+            const old = text(n.theme, "");
+            colour = old === "album" || old === "island" ? "album" : "system";
+            style = styles.includes(old) ? old : "graphite";
         }
+        let show = Array.isArray(n.show) ? n.show.filter(x => typeof x === "string") : ["weather"];
         // "headset" and "mouse" were the choices before every battery was shown.
-        if (saved.show.some(x => x === "headset" || x === "mouse"))
-            saved.show = [...saved.show.filter(x => x !== "headset" && x !== "mouse"), "batteries"];
+        if (show.some(x => x === "headset" || x === "mouse"))
+            show = [...show.filter(x => x !== "headset" && x !== "mouse"), "batteries"];
         // "temps" was the CPU and the GPU together.
-        if (saved.show.includes("temps"))
-            saved.show = [...saved.show.filter(x => x !== "temps"), "cpu", "gpu"];
+        if (show.includes("temps"))
+            show = [...show.filter(x => x !== "temps"), "cpu", "gpu"];
+        return { style: style, colour: colour, custom: /^#[0-9a-fA-F]{6}$/.test(n.custom) ? n.custom : "#b763cb", show: show,
+                 size: ["small", "medium", "large"].includes(n.size) ? n.size : "small", pinned: n.pinned === true,
+                 onTop: n.onTop === true, position: text(n.position, ""), output: text(n.output, "") };
     }
+    // A new notch with these choices, after the others. `arriving`: unseen until shell.qml shows it.
+    function add(choices, arriving) {
+        const c = maker.createObject(info, Object.assign(upgraded(choices), { arriving: !!arriving }));
+        notches = [...notches, c];
+        return c;
+    }
+    // Never the last one: it is what another would be cloned from.
+    function remove(c) {
+        if (notches.length < 2 || !notches.includes(c)) return false;
+        notches = notches.filter(n => n !== c);
+        c.destroy(1000); // once its window, which still looks at it, has gone
+        return true;
+    }
+    // Whether any notch shows this, for what is only worth reading while shown.
+    function wants(id) { return notches.some(n => n.show.includes(id)); }
 
     // ---- song
-    // NOTCH_PLAYER: follow only this player, by part of its MPRIS name, such as spotify or mpv.
-    // Unset: whichever music is playing, staying with the last player while all are paused.
+    // NOTCH_PLAYER: follow only this player, by part of its MPRIS name, such as spotify or mpv; it
+    // overrules the sources' rules below. Unset: whichever music is playing among the sources that
+    // count, staying with the last player while all are paused.
     readonly property string wanted: (Quickshell.env("NOTCH_PLAYER") || "").toLowerCase()
     // Chosen by a timer, not a binding: reading players' states inside one makes it loop.
     property var player: null
     property string last: "" // the player followed last, by its D-Bus name
-    // Browsers play videos too: one counts only while its tab plays music, which sites such as
-    // YouTube Music and Spotify's web player tell by giving the track an album.
+    // Browsers play videos too. A tab counts as music only on a music site, when the browser says
+    // which page it is (Plasma's browser integration does); else only with a real album and artist,
+    // which sites playing a song give and a video doesn't.
     readonly property var browsers: ["chrom", "firefox", "brave", "vivaldi", "edge", "opera", "librewolf",
         "zen", "floorp", "waterfox", "epiphany", "falkon", "qutebrowser", "browser-integration"]
+    readonly property var musicSites: ["music.youtube.com", "open.spotify.com", "soundcloud.com", "bandcamp.com",
+        "deezer.com", "tidal.com", "music.apple.com", "music.amazon.", "pandora.com", "mixcloud.com", "qobuz.com",
+        "last.fm", "tunein.com", "iheart.com", "radio.garden", "nts.live", "plex.tv", "jellyfin", "navidrome"]
     // Image viewers announce their slideshows as players: a picture or clip is never a song.
     readonly property var viewers: ["gwenview", "eog", "loupe", "shotwell", "nomacs", "qimgv"]
+    function isBrowser(p) {
+        if (!p) return false; // a player that has just closed
+        const name = (p.dbusName + " " + p.identity).toLowerCase();
+        return browsers.some(b => name.includes(b));
+    }
     function isMusic(p) {
         const name = (p.dbusName + " " + p.identity).toLowerCase();
         if (viewers.some(v => name.includes(v))) return false;
-        // Plasma's browser integration fills in the site's address as the album of any video.
-        return !browsers.some(b => name.includes(b)) || (!!p.trackAlbum && !/^[a-z]+:\/\//i.test(p.trackAlbum));
+        if (!isBrowser(p)) return true;
+        const url = String(p.metadata?.["xesam:url"] ?? "");
+        const host = (url.match(/^[a-z]+:\/\/([^/?#]+)/i)?.[1] ?? "").toLowerCase();
+        if (host) return musicSites.some(m => host.includes(m));
+        const web = /^[a-z]+:\/\//i; // Plasma gives the site's address as a video's album
+        return !!p.trackAlbum && !web.test(p.trackAlbum) && !!p.trackArtist;
     }
-    // Playing, then paused, then stopped with a track, then nothing to show.
+    // Playing, then paused, then stopped with a track, then nothing to show; a music app before a
+    // browser tab in the same state.
     function rank(p) {
-        return p.isPlaying ? 3 : p.playbackState === MprisPlaybackState.Paused ? 2 : p.trackTitle ? 1 : 0;
+        return (p.isPlaying ? 6 : p.playbackState === MprisPlaybackState.Paused ? 4 : p.trackTitle ? 2 : 0) + (isBrowser(p) ? 0 : 1);
+    }
+    // ---- sources: which players the notch may follow, chosen in the picker's Sources tab
+    // A source is an app, known by its desktop entry, which stays the same across restarts (the
+    // D-Bus name doesn't: chromium.instance3143). A browser's sites are sources too, when the
+    // browser says which page is playing, so YouTube Music can count while YouTube doesn't.
+    // Each has a rule: "allow" (always followed), "block" (never) or "auto" (the guesses above).
+    // Kept in settings.json as
+    // "sources": { key: { name, rule, seen, sites: { "youtube.com": { rule, seen } } } },
+    // `seen` in ms. Sources left on Auto that haven't played for `forgetDays` are forgotten; ones
+    // given a rule are kept.
+    property var sources: ({})
+    onSourcesChanged: saveSoon()
+    readonly property int forgetDays: 60
+    readonly property string sourcesIcon: "settings_input_component" // the Sources tab's, audio coming in
+    readonly property var rules: ["auto", "allow", "block"]
+    // Hand-written or older files: only the known shape.
+    function sourcesFrom(v) {
+        const out = {};
+        if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+        const rule = r => rules.includes(r) ? r : "auto";
+        const time = t => typeof t === "number" && isFinite(t) ? t : Date.now();
+        for (const key of Object.keys(v)) {
+            const s = v[key];
+            if (!s || typeof s !== "object") continue;
+            const sites = {};
+            for (const host of Object.keys(s.sites && typeof s.sites === "object" ? s.sites : {})) {
+                const x = s.sites[host];
+                sites[host] = typeof x === "string" ? { rule: rule(x), seen: Date.now() } : { rule: rule(x?.rule), seen: time(x?.seen) };
+            }
+            out[key] = { name: typeof s.name === "string" && s.name ? s.name : key, rule: rule(s.rule), seen: time(s.seen), sites: sites };
+        }
+        return out;
+    }
+    function forgetOld() {
+        const before = Date.now() - forgetDays * 86400000;
+        const open = new Set(live.map(l => l.key));
+        let all = null;
+        for (const key of Object.keys(sources)) {
+            const s = sources[key];
+            const sites = Object.keys(s.sites).filter(h => s.sites[h].rule !== "auto" || s.sites[h].seen >= before);
+            const kept = s.rule !== "auto" || sites.length > 0 || s.seen >= before || open.has(key);
+            if (kept && sites.length === Object.keys(s.sites).length) continue;
+            all = all ?? Object.assign({}, sources);
+            if (!kept) delete all[key];
+            else all[key] = Object.assign({}, s, { sites: Object.fromEntries(sites.map(h => [h, s.sites[h]])) });
+        }
+        if (all) sources = all;
+    }
+    Timer { interval: 3600000; running: true; repeat: true; onTriggered: info.forgetOld() }
+
+    function keyOf(p) {
+        return (p.desktopEntry || p.dbusName.replace(/^org\.mpris\.MediaPlayer2\./, "").replace(/\.instance[_\d]+$/, "")).toLowerCase();
+    }
+    function siteOf(p) {
+        if (!isBrowser(p)) return "";
+        const url = String(p.metadata?.["xesam:url"] ?? "");
+        return (url.match(/^[a-z]+:\/\/([^/?#]+)/i)?.[1] ?? "").toLowerCase().replace(/^www\./, "");
+    }
+    // A site's own rule wins over its browser's.
+    function ruleOf(key, site) {
+        const s = sources[key];
+        const own = site ? s?.sites?.[site]?.rule : "";
+        return own && own !== "auto" ? own : s?.rule ?? "auto";
+    }
+    function setRule(key, rule, site) {
+        if (!key || !rules.includes(rule)) return false;
+        const all = Object.assign({}, sources);
+        const s = Object.assign({ name: key, rule: "auto", seen: Date.now(), sites: {} }, all[key] ?? {});
+        if (site) s.sites = Object.assign({}, s.sites, { [site]: { rule: rule, seen: s.sites[site]?.seen ?? Date.now() } });
+        else s.rule = rule;
+        all[key] = s;
+        sources = all;
+        if (rule === "block" && follow === key) follow = "";
+        choose();
+        return true;
+    }
+    // Off the list until it plays again, when it comes back on Auto.
+    function forget(key, site) {
+        const all = Object.assign({}, sources);
+        if (!all[key]) return;
+        if (site) {
+            const sites = Object.assign({}, all[key].sites);
+            delete sites[site];
+            all[key] = Object.assign({}, all[key], { sites: sites });
+        } else delete all[key];
+        sources = all;
+    }
+    // Why Auto decided as it did, for the Sources tab.
+    function reason(p) {
+        const name = (p.dbusName + " " + p.identity).toLowerCase();
+        if (viewers.some(v => name.includes(v))) return "pictures, not music";
+        if (!isBrowser(p)) return "music app";
+        const site = siteOf(p);
+        if (site) return musicSites.some(m => site.includes(m)) ? "music site" : "not a music site";
+        return isMusic(p) ? "has an album" : "a video, no album";
+    }
+    // What kind of app, for the groups in the Sources tab: from its desktop entry's categories,
+    // else a guess from its name. Video before audio: mpv says it is both.
+    function sourceKind(key, name) {
+        const cats = DesktopEntries.heuristicLookup(key)?.categories ?? [];
+        const n = (key + " " + name).toLowerCase();
+        if (cats.includes("WebBrowser") || browsers.some(b => n.includes(b))) return "browser";
+        // VLC and the like say AudioVideo without Audio.
+        if (cats.some(c => c === "Video" || c === "Graphics" || c === "Viewer") || (cats.includes("AudioVideo") && !cats.includes("Audio"))
+            || viewers.some(v => n.includes(v))) return "video";
+        if (cats.some(c => c === "Audio" || c === "AudioVideo" || c === "Player" || c === "Music")) return "music";
+        if (cats.length) return "other";
+        return /mpv|vlc|video|movie|tube|haruna|celluloid|kodi/.test(n) ? "video" : /discord|steam|zoom|teams|slack|connect/.test(n) ? "other" : "music";
+    }
+
+    // Every running player as a source (`live`) and the ones followed, with a song (`active`), by
+    // name. Reassigned only when something about them changed, not on every look.
+    property var live: []
+    property var active: []
+    property string liveSig: ""
+    property string follow: "" // picked on the open notch (by key); followed while it plays or is paused
+    function pickSource(key) { follow = key; choose(); }
+    function counts(p, key, site) {
+        const rule = ruleOf(key, site);
+        return rule === "allow" || (rule !== "block" && isMusic(p));
     }
     function choose() {
-        const all = Mpris.players.values.filter(p => !p.dbusName.includes("playerctld") && (wanted || isMusic(p))); // playerctld: a copy of another
-        let next;
-        if (wanted) {
-            next = all.find(p => p.dbusName.toLowerCase().includes(wanted)) ?? null;
-        } else {
-            // The best ranked; on a tie, the one followed last, so pausing doesn't switch players.
-            next = null;
-            for (const p of all)
-                if (!next || rank(p) > rank(next) || (rank(p) === rank(next) && p.dbusName === last)) next = p;
-        }
+        const players = Mpris.players.values.filter(p => !p.dbusName.includes("playerctld")); // playerctld: a copy of another
+        const list = players.map(p => {
+            const key = keyOf(p), site = siteOf(p);
+            return { key: key, site: site, name: p.identity || key, player: p, rule: ruleOf(key, site),
+                     counted: wanted ? p.dbusName.toLowerCase().includes(wanted) : counts(p, key, site),
+                     reason: reason(p), playing: p.isPlaying };
+        }).sort((a, b) => a.name.localeCompare(b.name) || a.player.dbusName.localeCompare(b.player.dbusName));
+        const all = list.filter(s => s.counted).map(s => s.player);
+        let next = null;
+        // The one picked on the open notch, while it still counts and has a song; NOTCH_PLAYER wins.
+        const picked = follow && !wanted ? all.find(p => keyOf(p) === follow && p.trackTitle) : null;
+        if (follow && !picked) follow = "";
+        if (picked) next = picked;
+        // Else the best ranked; on a tie, the one followed last, so pausing doesn't switch players.
+        else for (const p of all)
+            if (!next || rank(p) > rank(next) || (rank(p) === rank(next) && p.dbusName === last)) next = p;
         if (next !== player) player = next;
         if (next) last = next.dbusName;
+        const sig = list.map(s => [s.key, s.site, s.rule, s.counted, s.playing, s.player.trackTitle, s.player.trackArtUrl].join("|")).join("\n");
+        if (sig !== liveSig) {
+            liveSig = sig;
+            live = list;
+            active = list.filter(s => s.counted && s.player.trackTitle);
+        }
+        if (ready) remember(list);
+    }
+    // New sources (and a browser's new sites) are written down, so they can be given a rule while
+    // closed; ones already known get their `seen` renewed, once an hour at most.
+    function remember(list) {
+        const now = Date.now(), stale = t => !t || now - t > 3600000;
+        let all = null;
+        for (const l of list) {
+            const s = (all ?? sources)[l.key];
+            if (s && !stale(s.seen) && (!l.site || (s.sites[l.site] && !stale(s.sites[l.site].seen)))) continue;
+            all = all ?? Object.assign({}, sources);
+            const e = Object.assign({ name: l.name, rule: "auto", sites: {} }, all[l.key] ?? {});
+            e.seen = now;
+            if (l.site) e.sites = Object.assign({}, e.sites, { [l.site]: { rule: e.sites[l.site]?.rule ?? "auto", seen: now } });
+            all[l.key] = e;
+        }
+        if (all) sources = all;
+    }
+    // For the Sources tab: every source, running or remembered, with its sites (running ones, and
+    // remembered ones), and whether it is followed and why.
+    readonly property var sourceRows: {
+        const rows = [];
+        for (const l of live) {
+            let r = rows.find(x => x.key === l.key);
+            if (!r) {
+                r = { key: l.key, kind: sourceKind(l.key, l.name), name: l.name, running: true, playing: false, title: "", reason: l.reason,
+                      rule: sources[l.key]?.rule ?? "auto", counted: false, browser: isBrowser(l.player), sites: [], seen: Date.now() };
+                rows.push(r);
+            }
+            r.playing = r.playing || l.playing;
+            r.counted = r.counted || l.counted;
+            if (!r.title && l.player.trackTitle) r.title = l.player.trackTitle + (l.player.trackArtist ? " · " + l.player.trackArtist : "");
+            if (l.site && !r.sites.some(x => x.site === l.site))
+                r.sites.push({ site: l.site, rule: sources[l.key]?.sites?.[l.site]?.rule ?? "auto", running: true, playing: l.playing,
+                               counted: l.counted, reason: l.reason, title: "", seen: Date.now() });
+        }
+        for (const key of Object.keys(sources)) {
+            const s = sources[key];
+            const sites = Object.keys(s.sites).sort().map(h => ({ site: h, rule: s.sites[h].rule, running: false, playing: false,
+                counted: false, reason: "", title: "", seen: s.sites[h].seen }));
+            const r = rows.find(x => x.key === key);
+            if (r) {
+                for (const x of sites) if (!r.sites.some(y => y.site === x.site)) r.sites.push(x);
+                continue;
+            }
+            rows.push({ key: key, kind: sourceKind(key, s.name), name: s.name, running: false, playing: false, title: "", reason: "",
+                        rule: s.rule, counted: false, browser: sites.length > 0 || browsers.some(b => key.includes(b)), sites: sites, seen: s.seen });
+        }
+        // Open ones first, by name; then the rest, most recently played first.
+        return rows.sort((a, b) => (b.running - a.running) || (a.running ? a.name.localeCompare(b.name) : b.seen - a.seen));
+    }
+    // The line under a source: the rule's own word first, so "Auto, but skipped" reads as a guess
+    // that can be overruled, not as something broken.
+    function why(r) {
+        if (!r.running) return ago(r.seen);
+        if (r.rule === "block") return "Blocked" + (r.playing ? ", playing" : "");
+        if (r.rule === "allow") return r.title || "Allowed, always followed";
+        return r.counted ? r.title || "Auto: " + r.reason : "Auto, but skipped: " + r.reason;
+    }
+    function ago(t) {
+        const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+        return m < 60 ? "Played just now" : m < 1440 ? "Played " + Math.round(m / 60) + " h ago"
+            : Math.round(m / 1440) === 1 ? "Played yesterday" : "Played " + Math.round(m / 1440) + " days ago";
     }
     Timer { interval: 400; running: true; repeat: true; triggeredOnStart: true; onTriggered: info.choose() }
     // For "Open …" while it is closed: only a player that was asked for by name can be started.
@@ -158,6 +370,7 @@ Singleton {
         asked = Math.max(0, Math.min(1, v));
         player.volume = asked;
         caughtUp.restart();
+        volumeShown.restart();
     }
     function toggleMute() {
         if (muted) return setVolume(unmuted);
@@ -165,6 +378,10 @@ Singleton {
         setVolume(0);
     }
     Timer { id: caughtUp; interval: 500; onTriggered: info.asked = -1 }
+    // A moment after each change the closed notch shows the volume, so scrolling over it can be seen.
+    Timer { id: volumeShown; interval: 1200 }
+    readonly property bool volumeChanging: volumeShown.running
+    readonly property string volumeIcon: muted ? "volume_off" : volume < 0.5 ? "volume_down" : "volume_up"
 
     // ---- cover and its colour
     property string cover: ""
@@ -253,7 +470,7 @@ Singleton {
     }
     // GNOME has nothing to watch, so it is asked again now and then while that colour is in use.
     Timer {
-        running: info.colour === "system" && !kdeglobals.loaded
+        running: info.notches.some(n => n.colour === "system") && !kdeglobals.loaded
         interval: 30000
         repeat: true
         onTriggered: gnome.running = true
@@ -303,23 +520,30 @@ Singleton {
     // ---- weather
     property var weather: null
     property real weatherAt: 0 // when it was fetched, in ms
-    property real weatherDue: 0 // when to fetch it next; Infinity when no place is set
+    property real weatherDue: 0 // when to fetch it next
+    // Every 15 minutes, as often as Open-Meteo renews it; a minute after a failure or an answer
+    // that isn't weather. With no place set (exit 3) it looks again every 5 minutes, so a place
+    // set later on the Stream Deck's weather key is found without a restart.
+    function weatherAgain(minutes) { weatherDue = Date.now() + minutes * 60000; }
     Process {
         id: weatherRun
         command: ["notch-weather"]
         environment: ({ NOTCH_UNITS: info.units })
         running: true
+        // The answer sets the next time when there is one, the exit code when it failed.
         stdout: StdioCollector {
             onStreamFinished: {
-                try {
-                    info.weather = JSON.parse(text);
+                if (!text.trim()) return;
+                let w = null;
+                try { w = JSON.parse(text); } catch (e) {}
+                if (w && typeof w.temp === "number" && typeof w.code === "number") {
+                    info.weather = w;
                     info.weatherAt = Date.now();
-                } catch (e) {}
+                    info.weatherAgain(15);
+                } else info.weatherAgain(1);
             }
         }
-        // Every 15 minutes, as often as Open-Meteo renews it. A minute after a failure. Never
-        // again when no place is set (exit 3): that needs a restart anyway.
-        onExited: code => info.weatherDue = code === 3 ? Infinity : Date.now() + (code === 0 ? 15 : 1) * 60000
+        onExited: code => { if (code !== 0) info.weatherAgain(code === 3 ? 5 : 1); }
     }
     // Checked against the clock, not counted down: timers stop while the computer sleeps, so a
     // 15-minute timer could leave hours-old weather after waking. This way it is fetched within
@@ -356,11 +580,11 @@ Singleton {
     }
 
     // ---- load: only read while something shows it
-    property bool open: false
+    property bool open: false // any notch is open; set by shell.qml
     property var load: ["-", "-", "-", "-", "-"] // CPU %, CPU °C, memory %, GPU %, GPU °C
     Process {
         command: ["notch-stats"]
-        running: info.open || info.show.includes("cpu") || info.show.includes("gpu") || info.load[0] === "-" // once at the start, so opening has numbers
+        running: info.open || info.wants("cpu") || info.wants("gpu") || info.load[0] === "-" // once at the start, so opening has numbers
         stdout: SplitParser { onRead: line => info.load = line.trim().split(/\s+/) }
     }
     function unit(i, u) { return load[i] === undefined || load[i] === "-" ? "–" : load[i] + u; }
@@ -449,11 +673,13 @@ Singleton {
     }
     readonly property bool fahrenheit: units === "fahrenheit"
     // A new unit: fetch the weather again at the next check (shown converted until then).
-    onUnitsChanged: if (isFinite(weatherDue)) weatherDue = 0
+    onUnitsChanged: weatherDue = 0
 
-    // ---- small items beside the song. A nearly empty battery always shows.
-    readonly property var chips: {
+    // ---- small items beside the song, for what a notch shows. A nearly empty battery always shows.
+    function chipsFor(show) {
+        const shows = id => show.includes(id) || (id.startsWith("battery:") && show.includes("batteries"));
         const out = [];
+        if (volumeChanging && hasVolume) return [{ icon: volumeIcon, text: Math.round(volume * 100) + "%" }];
         const date = { icon: "calendar_today", text: shortDate };
         if (show.includes("time")) out.push({ icon: "schedule", text: timeText });
         if (show.includes("date")) out.push(date);

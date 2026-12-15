@@ -57,6 +57,8 @@ class Player(ServiceInterface):
         self.started = time.monotonic() - 71  # partway through, so the bar is not empty
         self.paused_at = 71.0
         self.volume = 0.7
+        self.loop = "None"
+        self.shuffle = False
 
     def position(self):
         return self.paused_at if not self.playing else time.monotonic() - self.started
@@ -151,13 +153,23 @@ class Player(ServiceInterface):
     def MaximumRate(self) -> "d":
         return 1.0
 
-    @dbus_property(access=PropertyAccess.READ)
+    @dbus_property()
     def LoopStatus(self) -> "s":
-        return "None"
+        return self.loop
 
-    @dbus_property(access=PropertyAccess.READ)
+    @LoopStatus.setter
+    def LoopStatus(self, v: "s"):
+        self.loop = v if v in ("None", "Track", "Playlist") else "None"
+        self.emit_properties_changed({"LoopStatus": self.loop})
+
+    @dbus_property()
     def Shuffle(self) -> "b":
-        return False
+        return self.shuffle
+
+    @Shuffle.setter
+    def Shuffle(self, v: "b"):
+        self.shuffle = v
+        self.emit_properties_changed({"Shuffle": self.shuffle})
 
     @dbus_property(access=PropertyAccess.READ)
     def CanGoNext(self) -> "b":

@@ -9,7 +9,7 @@ UNITDIR ?= $(PREFIX)/lib/systemd/user
 ICONS ?= $(shell find /usr/share/fonts /usr/local/share/fonts $(HOME)/.local/share/fonts \
            -iname 'MaterialSymbolsRounded*.ttf' 2>/dev/null | head -n1)
 
-SCRIPTS = scripts/notch-art scripts/notch-bars scripts/notch-stats scripts/notch-weather
+SCRIPTS = scripts/notch-art scripts/notch-bars scripts/notch-running scripts/notch-stats scripts/notch-weather
 
 .PHONY: install uninstall
 
@@ -22,9 +22,12 @@ install:
 	sed -e 's|@datadir@|$(DATADIR)|' -e 's|@libexecdir@|$(LIBEXECDIR)|' notch.in > notch.tmp && install -Dm755 notch.tmp $(DESTDIR)$(BINDIR)/notch && rm notch.tmp
 	sed 's|@bindir@|$(BINDIR)|' notch.service.in > notch.service.tmp && \
 	  install -Dm644 notch.service.tmp $(DESTDIR)$(UNITDIR)/notch.service && rm notch.service.tmp
+	# On from the start, for every user, at each login: `systemctl --user mask notch` turns it off.
+	install -d $(DESTDIR)$(UNITDIR)/graphical-session.target.wants
+	ln -sf ../notch.service $(DESTDIR)$(UNITDIR)/graphical-session.target.wants/notch.service
 
 uninstall:
 	rm -rf $(DESTDIR)$(DATADIR) $(DESTDIR)$(LIBEXECDIR)
 	# The helpers' old place too, from before they moved out of BINDIR.
 	rm -f $(DESTDIR)$(BINDIR)/notch $(addprefix $(DESTDIR)$(BINDIR)/,$(notdir $(SCRIPTS)))
-	rm -f $(DESTDIR)$(UNITDIR)/notch.service
+	rm -f $(DESTDIR)$(UNITDIR)/notch.service $(DESTDIR)$(UNITDIR)/graphical-session.target.wants/notch.service

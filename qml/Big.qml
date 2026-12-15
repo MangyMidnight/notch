@@ -1,13 +1,20 @@
 // The open notch: song and controls above, at-a-glance info below.
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
+import Quickshell.Services.Mpris
 
 Column {
     id: root
     property var theme
+    property Choices choices // the notch's own
     signal pickTheme
+    signal clone
+    signal close
+    property string cloneTo: "" // where a clone would go, for the tip
+    property bool last: false // the only notch: closing it closes the notch until it is started again
     property alias shown: reveal.shown
-    readonly property bool holding: volumeArea.pressed // keeps the notch open while the mouse strays outside
+    readonly property bool holding: volumeArea.pressed || seekArea.pressed || cloneButton.pressed || closeButton.pressed // keeps the notch open while the mouse strays outside
     readonly property Reveal reveal: Reveal { id: reveal }
     component Rise: Translate { property real part: 1; y: (1 - part) * 14 }
     spacing: 12
@@ -21,7 +28,63 @@ Column {
     // How far the song sits below the top, so the cover in shell.qml can follow.
     readonly property real lead: bar.height + spacing
 
-    // Stay on top, lock and customize: small icons together in the middle of the top.
+    // A tool that acts only when held: a clone or a close is too big a thing for a click that was
+    // meant for the icon beside it. A ring fills around it as it is held; let go early and nothing
+    // happens but a tip saying to hold.
+    component HoldButton: Item {
+        id: h
+        property alias icon: hb.icon
+        property string words // what the tip says, before holding
+        property string doing // what it says while held
+        property real run: 0
+        property bool hinted: false // let go too early: the tip says to hold, for a moment
+        readonly property bool hovered: hb.hovered || area.containsMouse
+        readonly property bool pressed: area.pressed
+        signal done
+        width: 22
+        height: 22
+        RoundButton {
+            id: hb
+            anchors.fill: parent
+            size: 22
+            iconColor: h.run > 0 ? root.theme.accent : Qt.alpha(root.theme.soft, 0.6)
+            scale: 1 - 0.12 * h.run
+        }
+        Shape {
+            anchors.centerIn: parent
+            width: 26
+            height: 26
+            visible: h.run > 0
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "#30ffffff"
+                strokeWidth: 2
+                fillColor: "transparent"
+                PathAngleArc { centerX: 13; centerY: 13; radiusX: 12; radiusY: 12; startAngle: 0; sweepAngle: 360 }
+            }
+            ShapePath {
+                strokeColor: root.theme.accent
+                strokeWidth: 2
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                PathAngleArc { centerX: 13; centerY: 13; radiusX: 12; radiusY: 12; startAngle: -90; sweepAngle: 360 * h.run }
+            }
+        }
+        NumberAnimation { id: fill; target: h; property: "run"; to: 1; duration: 550 * (1 - h.run); onFinished: { h.run = 0; h.done(); } }
+        NumberAnimation { id: unfill; target: h; property: "run"; to: 0; duration: 160; easing.type: Easing.OutCubic }
+        Timer { id: unhint; interval: 1600; onTriggered: h.hinted = false }
+        MouseArea {
+            id: area
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true // or holding while the mouse shakes a little would drag the notch
+            onPressed: { h.hinted = false; unfill.stop(); fill.restart(); }
+            onReleased: if (fill.running) { fill.stop(); unfill.restart(); h.hinted = true; unhint.restart(); }
+            onCanceled: if (fill.running) { fill.stop(); unfill.restart(); }
+        }
+    }
+
+    // Stay on top, lock, customize, clone and close: small icons together in the middle of the top.
     Item {
         id: bar
         width: parent.width
@@ -36,33 +99,51 @@ Column {
                 id: topButton
                 icon: "flip_to_front"
                 size: 22
-                iconColor: Info.onTop ? root.theme.accent : Qt.alpha(root.theme.soft, 0.6)
-                onClicked: Info.onTop = !Info.onTop
+                iconColor: root.choices.onTop ? root.theme.accent : Qt.alpha(root.theme.soft, 0.6)
+                onClicked: root.choices.onTop = !root.choices.onTop
             }
             RoundButton {
                 id: lockButton
-                icon: Info.pinned ? "lock" : "lock_open"
+                icon: root.choices.pinned ? "lock" : "lock_open"
                 size: 22
-                iconColor: Info.pinned ? root.theme.accent : Qt.alpha(root.theme.soft, 0.6)
-                onClicked: Info.pinned = !Info.pinned
+                iconColor: root.choices.pinned ? root.theme.accent : Qt.alpha(root.theme.soft, 0.6)
+                onClicked: root.choices.pinned = !root.choices.pinned
             }
             RoundButton { id: themeButton; icon: "tune"; size: 22; iconColor: Qt.alpha(root.theme.soft, 0.6); onClicked: root.pickTheme() }
+            HoldButton {
+                id: cloneButton
+                icon: "control_point_duplicate"
+                words: "Hold to clone " + root.cloneTo
+                doing: "Keep holding to clone"
+                onDone: root.clone()
+            }
+            HoldButton {
+                id: closeButton
+                icon: "close"
+                words: root.last ? "Hold to close; it comes back next login" : "Hold to close this notch"
+                doing: "Keep holding to close"
+                onDone: root.close()
+            }
         }
         // What the icon under the mouse does, just under it, in the theme's colours.
         Rectangle {
             id: tip
-            readonly property Item over: topButton.hovered ? topButton : lockButton.hovered ? lockButton
-                : themeButton.hovered ? themeButton : null
+            readonly property Item over: [topButton, lockButton, themeButton, cloneButton, closeButton].find(b => b.hovered || b.hinted) ?? null
+            // Let go of a held tool too early: the tip says so at once, in the colour.
+            readonly property bool hinted: at === cloneButton || at === closeButton ? at.hinted && !at.pressed : false
+            readonly property bool now: (at === cloneButton || at === closeButton) && (at.run > 0 || at.hinted)
             property Item at: themeButton // stays put while it fades out
             property bool ready: false
             onOverChanged: if (over) at = over; else ready = false
             Component.onCompleted: if (over) at = over
             readonly property string words: at === topButton ? "Stay on top, games too"
-                : at === lockButton ? "Open on a click only" : "Customize"
-            readonly property var on: at === topButton ? Info.onTop : at === lockButton ? Info.pinned : null
+                : at === lockButton ? "Open on a click only"
+                : at === cloneButton || at === closeButton ? (at.run > 0 ? at.doing : at.hinted ? (at === cloneButton ? "Hold to clone" : "Hold to close") : at.words)
+                : "Customize"
+            readonly property var on: at === topButton ? root.choices.onTop : at === lockButton ? root.choices.pinned : null
             // Shows after a moment, so passing over the icons doesn't flash it.
             Timer { interval: 250; running: !!tip.over && !tip.ready; onTriggered: tip.ready = true }
-            opacity: over && ready ? 1 : 0
+            opacity: over && (ready || now) ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
             // centred under the icon, kept inside the notch; moving to another icon puts it there at once
@@ -71,14 +152,16 @@ Column {
             width: tipRow.implicitWidth + 16
             height: 22
             radius: 11
-            color: root.theme.back.a > 0.5 ? Qt.lighter(root.theme.back, 1.6) : "#2a2a2a"
+            color: hinted ? root.theme.accent : root.theme.back.a > 0.5 ? Qt.lighter(root.theme.back, 1.6) : "#2a2a2a"
+            Behavior on color { ColorAnimation { duration: 140 } }
             border.width: 1
             border.color: Qt.alpha(root.theme.accent, 0.5)
             Row {
                 id: tipRow
                 anchors.centerIn: parent
                 spacing: 6
-                Label { anchors.verticalCenter: parent.verticalCenter; text: tip.words; font.pixelSize: 11; color: root.theme.text }
+                Icon { visible: tip.hinted; anchors.verticalCenter: parent.verticalCenter; size: 13; text: "touch_app"; color: "#141414" }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: tip.words; font.pixelSize: 11; color: tip.hinted ? "#141414" : root.theme.text }
                 Rectangle {
                     visible: tip.on !== null
                     anchors.verticalCenter: parent.verticalCenter
@@ -95,13 +178,15 @@ Column {
     Item {
         width: parent.width
         height: 60
+        z: 1 // the bubbles' tips hang over the seek bar
         opacity: reveal.at(0)
         transform: Rise { part: reveal.at(0) }
         // The cover itself is in shell.qml, as it grows out of the closed notch.
         MouseArea { width: 60; height: 60; enabled: Info.hasSong; onClicked: if (Info.player?.canRaise) Info.player.raise() }
         // A title or artist too long to fit slides to show its end, and back.
         Column {
-            anchors { left: parent.left; leftMargin: Info.hasSong ? 72 : 0; right: parent.right; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; leftMargin: Info.hasSong ? 72 : 0; right: parent.right
+                      rightMargin: bubbles.item ? bubbles.item.restWidth + 10 : 0; verticalCenter: parent.verticalCenter }
             Scroll {
                 width: parent.width
                 running: root.shown
@@ -117,6 +202,14 @@ Column {
                 color: root.theme.soft
             }
         }
+        // Two or more sources with a song: one bubble each, to switch between them.
+        Loader {
+            id: bubbles
+            active: Info.active.length > 1
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            z: 2
+            sourceComponent: Bubbles { theme: root.theme }
+        }
     }
 
     Column {
@@ -128,42 +221,86 @@ Column {
         Item {
             width: parent.width
             height: 12
+            id: seekBar
+            // While dragging, the bar and the time follow the mouse; the song jumps there on release.
+            readonly property bool canSeek: (Info.player?.canSeek ?? false) && Info.length > 0
+            property real scrub: 0
+            // Shown a moment after the release too, until the player has said where it is now.
+            readonly property real shownProgress: (seekArea.pressed || seekSettle.running) && canSeek ? scrub : Info.progress
+            Timer { id: seekSettle; interval: 700 }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width
                 height: 4
                 radius: 2
                 color: "#30ffffff"
-                Rectangle { width: parent.width * Info.progress; height: 4; radius: 2; color: root.theme.accent }
+                Rectangle { width: parent.width * seekBar.shownProgress; height: 4; radius: 2; color: root.theme.accent }
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                x: (parent.width - width) * seekBar.shownProgress
+                width: 10
+                height: 10
+                radius: 5
+                color: root.theme.text
+                opacity: seekBar.canSeek && (seekArea.containsMouse || seekArea.pressed) ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 120 } }
             }
             MouseArea {
+                id: seekArea
                 anchors.fill: parent
-                onClicked: e => { if (Info.player.canSeek && Info.length) Info.player.position = e.x / width * Info.length; }
+                hoverEnabled: true
+                preventStealing: true // or dragging here would move the whole notch
+                cursorShape: seekBar.canSeek ? Qt.PointingHandCursor : Qt.ArrowCursor
+                function at(e) { return Math.max(0, Math.min(1, e.x / width)); }
+                onPressed: e => seekBar.scrub = at(e)
+                onPositionChanged: e => { if (pressed) seekBar.scrub = at(e); }
+                onReleased: e => { if (seekBar.canSeek) { Info.player.position = at(e) * Info.length; seekSettle.restart(); } }
             }
         }
         Item {
             width: parent.width
             height: 36
-            Label { font.pixelSize: 11; color: root.theme.soft; anchors.verticalCenter: parent.verticalCenter; text: Info.length ? Info.clock(Info.progress * Info.length) + " / " + Info.clock(Info.length) : "" }
+            Label { font.pixelSize: 11; color: root.theme.soft; anchors.verticalCenter: parent.verticalCenter; text: Info.length ? Info.clock(seekBar.shownProgress * Info.length) + " / " + Info.clock(Info.length) : "" }
             Row {
                 anchors.centerIn: parent
-                spacing: 12
+                spacing: 8
+                // Shuffle and repeat, only for players that let them be changed; lit in the accent when on.
+                RoundButton {
+                    visible: (Info.player?.shuffleSupported ?? false) && Info.player.canControl
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "shuffle"
+                    size: 24
+                    iconColor: Info.player?.shuffle ? root.theme.accent : Qt.alpha(root.theme.soft, 0.6)
+                    onClicked: Info.player.shuffle = !Info.player.shuffle
+                }
                 RoundButton { icon: "skip_previous"; size: 36; usable: Info.player?.canGoPrevious ?? false; onClicked: Info.player.previous() }
                 RoundButton { icon: Info.playing ? "pause" : "play_arrow"; size: 36; onClicked: Info.player.togglePlaying() }
                 RoundButton { icon: "skip_next"; size: 36; usable: Info.player?.canGoNext ?? false; onClicked: Info.player.next() }
+                // Off, then the whole list, then this song.
+                RoundButton {
+                    readonly property int loop: Info.player?.loopState ?? MprisLoopState.None
+                    visible: (Info.player?.loopSupported ?? false) && Info.player.canControl
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: loop === MprisLoopState.Track ? "repeat_one" : "repeat"
+                    size: 24
+                    iconColor: loop !== MprisLoopState.None ? root.theme.accent : Qt.alpha(root.theme.soft, 0.6)
+                    onClicked: Info.player.loopState = loop === MprisLoopState.None ? MprisLoopState.Playlist
+                        : loop === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None
+                }
             }
             Row {
                 visible: Info.hasVolume
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 spacing: 4
                 RoundButton {
-                    icon: Info.muted ? "volume_off" : Info.volume < 0.5 ? "volume_down" : "volume_up"
+                    icon: Info.volumeIcon
                     size: 26
                     iconColor: root.theme.soft
                     onClicked: Info.toggleMute()
                 }
                 Item {
-                    width: 72
+                    width: 60
                     height: 26
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter

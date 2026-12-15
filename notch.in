@@ -2,4 +2,18 @@
 # Starts the notch. Arguments go to quickshell, e.g. `notch ipc call notch view open`.
 PATH=@libexecdir@:$PATH
 export PATH
+# Only one notch per desktop: started again (from a menu, a second autostart, a script), it says
+# so and stops. Commands such as `notch ipc ...` always run.
+case ${1:--} in
+-*)
+  if notch-running; then
+    echo "notch is already running on this desktop" >&2
+    exit 0
+  fi
+  ;;
+esac
+# Qt warns that it can't register "org.quickshell" with the desktop portal (there is no .desktop
+# file for it). Harmless, but it looks like a failure to whoever just started the notch: hidden.
+QT_LOGGING_RULES="qt.qpa.services.warning=false${QT_LOGGING_RULES:+;$QT_LOGGING_RULES}"
+export QT_LOGGING_RULES
 exec quickshell -p "${NOTCH_QML:-@datadir@}" "$@"

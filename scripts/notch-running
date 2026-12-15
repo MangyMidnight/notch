@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Succeeds when a notch is already running on this desktop (this Wayland display), whichever
+# version or copy it is: the launcher then starts no second one. Notches on other displays,
+# such as a hidden test desktop, don't count.
+set -euo pipefail
+display="wayland/${WAYLAND_DISPLAY:-wayland-0}"
+quickshell list --all 2>/dev/null | awk -v d="$display" '
+  /Config path:/ { path = $0 }
+  /Display connection:/ { if (path ~ /notch/ && $3 == d) found = 1 }
+  END { exit !found }'
