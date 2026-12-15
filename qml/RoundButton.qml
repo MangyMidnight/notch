@@ -7,6 +7,7 @@ Rectangle {
     property int size: 32
     property bool usable: true
     signal clicked
+    readonly property alias hovered: area.containsMouse
     implicitWidth: size
     implicitHeight: size
     radius: size / 2

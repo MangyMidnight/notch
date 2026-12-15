@@ -39,9 +39,9 @@ That's it. Move your mouse to the top of the screen.
 
 ## Styles
 
-Pick one with the palette button on the open notch. It changes right away. The same menu sets the notch's size and what it shows while closed: the time, the date, the weather, temperatures or batteries. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
+Pick one with the palette button on the open notch. It changes right away. The same menu sets the notch's size and what it shows while closed: the time, the date, the weather, temperatures, batteries, or a thin song progress bar along its bottom edge. You can also drag it anywhere, onto any monitor (near the bottom of a screen it opens upward).
 
-Two buttons beside the palette are made for gaming: **stay on top** keeps the closed notch above everything, full-screen games too, and the **lock** makes it open only when you click it, so it doesn't pop open while your mouse is near the top.
+Two small buttons above the palette are made for gaming (hover one to see what it does and whether it's on): **stay on top** keeps the closed notch above everything, full-screen games too, and the **lock** makes it open only when you click it, so it doesn't pop open while your mouse is near the top.
 
 | | |
 |:-:|:-:|

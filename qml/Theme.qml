@@ -16,7 +16,7 @@ QtObject {
     readonly property bool cover: name !== "progress"
     readonly property bool words: name !== "island"
     readonly property int bars: name === "island" ? 7 : name === "bare" || name === "progress" ? 0 : 4
-    readonly property bool edge: name === "progress"
+    readonly property bool edge: name === "progress" || Info.show.includes("progress") // a choice for every theme
 
     readonly property var all: [
         { id: "graphite", name: "Graphite" },

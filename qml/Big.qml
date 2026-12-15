@@ -6,10 +6,6 @@ Column {
     id: root
     property var theme
     signal pickTheme
-    // A few words in place of the artist after a button is pressed, saying what it changed.
-    property string hint: ""
-    function say(text) { hint = text; hintTime.restart(); }
-    Timer { id: hintTime; interval: 1800; onTriggered: root.hint = "" }
     property alias shown: reveal.shown
     readonly property bool holding: volumeArea.pressed // keeps the notch open while the mouse strays outside
     readonly property Reveal reveal: Reveal { id: reveal }
@@ -30,7 +26,7 @@ Column {
         // The cover itself is in shell.qml, as it grows out of the closed notch.
         MouseArea { width: 60; height: 60; enabled: Info.hasSong; onClicked: if (Info.player?.canRaise) Info.player.raise() }
         Column {
-            anchors { left: parent.left; leftMargin: Info.hasSong ? 72 : 0; right: top.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; leftMargin: Info.hasSong ? 72 : 0; right: tools.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
             Label {
                 width: parent.width
                 font.pixelSize: 17
@@ -40,33 +36,72 @@ Column {
             Label {
                 width: parent.width
                 font.pixelSize: 13
-                text: root.hint || (Info.hasSong ? Info.artist : Info.player || !Info.playerName ? "Nothing playing" : Info.playerName + " is closed")
-                color: root.hint ? root.theme.accent : root.theme.soft
+                text: Info.hasSong ? Info.artist : Info.player || !Info.playerName ? "Nothing playing" : Info.playerName + " is closed"
+                color: root.theme.soft
             }
         }
-        RoundButton {
-            id: top
-            anchors { right: lock.left; rightMargin: 2 }
-            icon: "flip_to_front"
-            size: 30
-            iconColor: Info.onTop ? root.theme.accent : root.theme.soft
-            onClicked: {
-                Info.onTop = !Info.onTop;
-                root.say(Info.onTop ? "Stays on top of everything, games too" : "Stays behind your windows");
+        // Small buttons, one above another, so the song's title keeps the room.
+        Column {
+            id: tools
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            RoundButton {
+                id: topButton
+                icon: "flip_to_front"
+                size: 20
+                iconColor: Info.onTop ? root.theme.accent : root.theme.soft
+                onClicked: Info.onTop = !Info.onTop
+            }
+            RoundButton {
+                id: lockButton
+                icon: Info.pinned ? "lock" : "lock_open"
+                size: 20
+                iconColor: Info.pinned ? root.theme.accent : root.theme.soft
+                onClicked: Info.pinned = !Info.pinned
+            }
+            RoundButton { id: themeButton; icon: "palette"; size: 20; iconColor: root.theme.soft; onClicked: root.pickTheme() }
+        }
+        // What the button under the mouse does, beside it, in the theme's colours.
+        Rectangle {
+            id: tip
+            readonly property Item over: topButton.hovered ? topButton : lockButton.hovered ? lockButton
+                : themeButton.hovered ? themeButton : null
+            property Item at: themeButton // stays put while it fades out
+            property bool ready: false
+            onOverChanged: if (over) at = over; else ready = false
+            Component.onCompleted: if (over) at = over
+            readonly property string words: at === topButton ? "Stay on top, games too"
+                : at === lockButton ? "Open on a click only" : "Themes and settings"
+            readonly property var on: at === topButton ? Info.onTop : at === lockButton ? Info.pinned : null
+            opacity: over && ready ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 140 } }
+            // Shows after a moment, so passing over the buttons doesn't flash it.
+            Timer { interval: 250; running: !!tip.over && !tip.ready; onTriggered: tip.ready = true }
+            anchors { right: tools.left; rightMargin: 6 }
+            y: tools.y + at.y + (at.height - height) / 2
+            Behavior on y { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            width: tipRow.implicitWidth + 18
+            height: 24
+            radius: 12
+            color: root.theme.back.a > 0.5 ? Qt.lighter(root.theme.back, 1.6) : "#2a2a2a"
+            border.width: 1
+            border.color: Qt.alpha(root.theme.accent, 0.5)
+            Row {
+                id: tipRow
+                anchors.centerIn: parent
+                spacing: 6
+                Label { anchors.verticalCenter: parent.verticalCenter; text: tip.words; font.pixelSize: 12; color: root.theme.text }
+                Rectangle {
+                    visible: tip.on !== null
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: stateText.implicitWidth + 10
+                    height: 16
+                    radius: 8
+                    color: tip.on ? root.theme.accent : "#30ffffff"
+                    Label { id: stateText; anchors.centerIn: parent; text: tip.on ? "On" : "Off"; font.pixelSize: 10; color: tip.on ? "#141414" : root.theme.soft }
+                }
             }
         }
-        RoundButton {
-            id: lock
-            anchors { right: palette.left; rightMargin: 2 }
-            icon: Info.pinned ? "lock" : "lock_open"
-            size: 30
-            iconColor: Info.pinned ? root.theme.accent : root.theme.soft
-            onClicked: {
-                Info.pinned = !Info.pinned;
-                root.say(Info.pinned ? "Opens on a click only" : "Opens when you hover");
-            }
-        }
-        RoundButton { id: palette; anchors.right: parent.right; icon: "palette"; size: 30; iconColor: root.theme.soft; onClicked: root.pickTheme() }
     }
 
     Column {
