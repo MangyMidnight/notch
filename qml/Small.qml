@@ -58,8 +58,10 @@ Item {
                     readonly property int band: Math.round(index * 6 / Math.max(1, root.theme.bars - 1))
                     anchors.verticalCenter: parent.verticalCenter
                     width: 3 * root.k
+                    // No animation between frames: cava's frames are smooth already, and one would redraw
+                    // the notch at the monitor's full rate (160 times a second on a fast one) while
+                    // music plays, over games too. This way it is drawn only when a frame comes.
                     height: Math.max(3, 16 * root.k * Info.bars[band])
-                    Behavior on height { NumberAnimation { duration: 70 } }
                     radius: width / 2
                     color: root.theme.accent
                 }

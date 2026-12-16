@@ -79,14 +79,14 @@ Item {
     }
     Body { fill: root.back; stroke: root.line }
     Item {
-        // as far across as the song has played (a sample in previews when nothing plays)
+        // as far across as the song has played (a sample in previews when nothing plays). It steps once a
+        // second, a pixel or two: gliding between would redraw the notch at the monitor's full rate.
         width: root.width * (Info.hasSong ? Info.progress : 0.4)
         height: root.height
         clip: true
         visible: root.theme.fill
         opacity: root.filling ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 180 } }
-        Behavior on width { NumberAnimation { duration: 900; easing.type: Easing.Linear } }
         Body { fill: Qt.alpha(root.theme.accent, 0.3) }
     }
 }
