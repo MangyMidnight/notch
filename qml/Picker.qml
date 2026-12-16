@@ -159,7 +159,7 @@ Column {
             width: parent.width
             height: 28
             opacity: reveal.at(1)
-            Heading { anchors.verticalCenter: parent.verticalCenter; text: "Show" }
+            Heading { anchors.verticalCenter: parent.verticalCenter; text: "Modules" }
             Row {
                 anchors.right: parent.right
                 spacing: 6
