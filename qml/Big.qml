@@ -14,6 +14,8 @@ Column {
     property string cloneTo: "" // where a clone would go, for the tip
     property bool last: false // the only notch: closing it closes the notch until it is started again
     property alias shown: reveal.shown
+    onShownChanged: if (!shown) listing = false
+    property bool listing: false // the presets' list is open, under its icon
     readonly property bool holding: volumeArea.pressed || seekArea.pressed || cloneButton.pressed || closeButton.pressed // keeps the notch open while the mouse strays outside
     readonly property Reveal reveal: Reveal { id: reveal }
     component Rise: Translate { property real part: 1; y: (1 - part) * 14 }
@@ -84,13 +86,13 @@ Column {
         }
     }
 
-    // Stay on top, lock, customize, clone and close: small icons together in the middle of the top.
+    // Stay on top, lock, customize, presets, clone and close: small icons together in the middle of the top.
     Item {
         id: bar
         width: parent.width
         height: 22
         opacity: reveal.at(0)
-        z: 1 // the tip hangs over the song below
+        z: root.listing ? 3 : 1 // the tip, or the presets' list, hangs over the song below
         Row {
             id: tools
             anchors.horizontalCenter: parent.horizontalCenter
@@ -110,6 +112,13 @@ Column {
                 onClicked: root.choices.pinned = !root.choices.pinned
             }
             RoundButton { id: themeButton; icon: "tune"; size: 22; iconColor: Qt.alpha(root.theme.soft, 0.6); onClicked: root.pickTheme() }
+            RoundButton {
+                id: presetsButton
+                icon: "bookmarks"
+                size: 22
+                iconColor: root.listing ? root.theme.accent : Qt.alpha(root.theme.soft, 0.6)
+                onClicked: root.listing = !root.listing
+            }
             HoldButton {
                 id: cloneButton
                 icon: "control_point_duplicate"
@@ -128,7 +137,7 @@ Column {
         // What the icon under the mouse does, just under it, in the theme's colours.
         Rectangle {
             id: tip
-            readonly property Item over: [topButton, lockButton, themeButton, cloneButton, closeButton].find(b => b.hovered || b.hinted) ?? null
+            readonly property Item over: root.listing ? null : [topButton, lockButton, themeButton, presetsButton, cloneButton, closeButton].find(b => b.hovered || b.hinted) ?? null
             // Let go of a held tool too early: the tip says so at once, in the colour.
             readonly property bool hinted: at === cloneButton || at === closeButton ? at.hinted && !at.pressed : false
             readonly property bool now: (at === cloneButton || at === closeButton) && (at.run > 0 || at.hinted)
@@ -138,6 +147,7 @@ Column {
             Component.onCompleted: if (over) at = over
             readonly property string words: at === topButton ? "Stay on top, games too"
                 : at === lockButton ? "Open on a click only"
+                : at === presetsButton ? "Presets"
                 : at === cloneButton || at === closeButton ? (at.run > 0 ? at.doing : at.hinted ? (at === cloneButton ? "Hold to clone" : "Hold to close") : at.words)
                 : "Customize"
             readonly property var on: at === topButton ? root.choices.onTop : at === lockButton ? root.choices.pinned : null
@@ -171,6 +181,141 @@ Column {
                     color: tip.on ? root.theme.accent : "#30ffffff"
                     Label { id: stateText; anchors.centerIn: parent; text: tip.on ? "On" : "Off"; font.pixelSize: 10; color: tip.on ? "#141414" : root.theme.soft }
                 }
+            }
+        }
+        // While the presets' list is open, a click anywhere else on the open notch only closes it (the
+        // icons and the song's controls included), as a menu would.
+        MouseArea {
+            enabled: root.listing
+            visible: enabled
+            x: -bar.x - 16 // the notch's edge around the open notch too
+            y: -bar.y - 16
+            width: root.width + 32
+            height: root.height + 32
+            onClicked: root.listing = false
+        }
+        // The presets (Info.presets), under their icon: a click puts this notch in one; the one it is in
+        // now has a check, and hovering one shows an x to delete it. Saved from the picker's Look tab.
+        Rectangle {
+            id: list
+            readonly property real rowHeight: 28
+            opacity: root.listing ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 140 } }
+            scale: root.listing ? 1 : 0.94
+            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            transformOrigin: Item.Top
+            width: 190
+            x: Math.max(0, Math.min(bar.width - width, tools.x + presetsButton.x + presetsButton.width / 2 - width / 2))
+            y: bar.height + 6
+            height: presetRows.height + 8
+            radius: 12
+            color: root.theme.raised
+            border.width: 1
+            border.color: Qt.alpha(root.theme.accent, 0.35)
+            readonly property string inUse: Info.presetOf(root.choices)
+            ListView {
+                id: presetRows
+                x: 4
+                y: 4
+                width: parent.width - 8
+                height: Math.max(list.rowHeight, Math.min(contentHeight, 5 * list.rowHeight)) // follows a row folding away
+                interactive: count > 5
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: Info.presets
+                delegate: Rectangle {
+                    id: row
+                    required property var modelData
+                    readonly property bool current: list.inUse === modelData.name
+                    // A HoverHandler, not the buttons' own hover: when the x gives way to the check, neither
+                    // button is hovered until the mouse moves, which took the question straight back.
+                    readonly property bool over: rowHover.hovered
+                    HoverHandler { id: rowHover }
+                    // Deleting asks first: the x turns into a red check, and the row says what it would delete.
+                    // Moving off the row, or waiting, takes the question back.
+                    property bool asking: false
+                    property bool going: false // deleted: folds away, then leaves the list
+                    onOverChanged: if (!over && !going) asking = false
+                    Timer { running: row.asking && !row.going; interval: 3000; onTriggered: row.asking = false }
+                    width: presetRows.width
+                    height: going ? 0 : list.rowHeight
+                    Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.InOutCubic } }
+                    opacity: going ? 0 : 1
+                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                    clip: true
+                    radius: 8
+                    color: asking ? Qt.alpha("#e24b4a", 0.22) : over ? "#22ffffff" : current ? "#14ffffff" : "transparent"
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Timer { running: row.going; interval: 220; onTriggered: Info.removePreset(row.modelData.name) }
+                    MouseArea {
+                        id: rowArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: {
+                            if (row.going) return;
+                            if (row.asking) { row.asking = false; return; } // a click beside the check: never mind
+                            root.choices.use(row.modelData);
+                            root.listing = false;
+                        }
+                    }
+                    Label {
+                        anchors { left: parent.left; leftMargin: 10; right: mark.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                        text: row.asking ? "Delete " + row.modelData.name + "?" : row.modelData.name
+                        color: row.asking ? "#f7c1c1" : row.current ? root.theme.text : root.theme.soft
+                    }
+                    Item {
+                        id: mark
+                        width: 22
+                        height: 22
+                        anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
+                        Icon {
+                            visible: row.current && !row.over && !row.asking
+                            anchors.centerIn: parent
+                            text: "check"
+                            size: 15
+                            color: root.theme.accent
+                        }
+                        RoundButton {
+                            id: del
+                            visible: row.over && !row.asking
+                            anchors.fill: parent
+                            size: 22
+                            icon: "close"
+                            iconColor: root.theme.soft
+                            onClicked: row.asking = true
+                        }
+                        // The check that deletes: pops in where the x was.
+                        Rectangle {
+                            id: yesBack
+                            anchors.fill: parent
+                            radius: 11
+                            visible: row.asking
+                            color: yes.hovered ? "#f05c5b" : "#e24b4a"
+                            scale: row.asking ? 1 : 0.4
+                            Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutBack; easing.overshoot: 2.5 } }
+                            RoundButton {
+                                id: yes
+                                anchors.fill: parent
+                                size: 22
+                                icon: "check"
+                                iconColor: "#1f1f1f"
+                                onClicked: row.going = true
+                            }
+                        }
+                    }
+                }
+            }
+            // None saved yet: where to make one.
+            Label {
+                visible: presetRows.count === 0
+                x: 14
+                y: 4
+                height: list.rowHeight
+                width: parent.width - 28
+                text: "Make your first preset"
+                color: root.theme.soft
+                MouseArea { anchors.fill: parent; onClicked: { root.listing = false; root.pickTheme(); } }
             }
         }
     }

@@ -384,6 +384,8 @@ ShellRoot {
             // until it has shrunk back: above them all, fullscreen ones too; so too while it splits or pops.
             WlrLayershell.layer: notch.open || notch.grow > 0 || choices.onTop || busy ? WlrLayer.Overlay : WlrLayer.Bottom
             WlrLayershell.namespace: "dock" // see the drag copy above
+            // The keyboard only while a preset's name is typed (Picker.naming); else keys stay with the windows.
+            WlrLayershell.keyboardFocus: picker.naming ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             color: "transparent"
             implicitWidth: 960
             // A fixed height: changing it as the picker grows made some compositors drop the window when
@@ -603,7 +605,8 @@ ShellRoot {
     // items weather,cpu,... (what the closed notch shows, comma-separated); openItems weather,cpu,...
     // (what the open notch shows below the song: weather, highlow, rain, cpu, gpu, memory, date,
     // battery:MODEL; the rest is hidden); top true|false;
-    // lock true|false. `theme NAME` is the older name for style and colour both.
+    // lock true|false; preset NAME (one saved from the picker's Look tab). `theme NAME` is the older
+    // name for style and colour both. presets: the saved presets' names, one a line.
     // view open|picker|sources|closed opens or closes the first notch (sources: the picker's Sources tab).
     // Players, for every notch: sources lists them with their rules; rule KEY allow|block|auto sets
     // one (KEY as in that list; a browser's site as KEY/SITE); follow KEY follows that one now, and
@@ -633,6 +636,7 @@ ShellRoot {
             c.hide = Info.openKeys.split("\n").filter(k => !keep.includes(k));
         } else if (what === "top") c.onTop = on;
         else if (what === "lock") c.pinned = on;
+        else if (what === "preset") return c.use(Info.presetNamed(value));
         else return false;
         return true;
     }
@@ -648,6 +652,12 @@ ShellRoot {
         function openItems(list: string): void { for (const c of Info.notches) root.apply(c, "openItems", list); }
         function top(on: bool): void { for (const c of Info.notches) c.onTop = on; } // e.g. from a game's launch script
         function lock(on: bool): void { for (const c of Info.notches) c.pinned = on; }
+        function preset(name: string): string {
+            if (!Info.presetNamed(name)) return "no preset " + name + (Info.presets.length ? "; there are: " + Info.presets.map(p => p.name).join(", ") : "; save one from the picker's Look tab");
+            for (const c of Info.notches) root.apply(c, "preset", name);
+            return "";
+        }
+        function presets(): string { return Info.presets.map(p => p.name).join("\n"); }
         function sources(): string {
             return Info.sourceRows.map(r => r.key + " " + r.rule + (r.running ? r.counted ? ", followed" : ", open" : "") + (Info.player && Info.keyOf(Info.player) === r.key ? ", shown" : "")
                 + r.sites.filter(x => x.rule !== "auto" || x.running).map(x => "\n" + r.key + "/" + x.site + " " + x.rule + (x.running ? ", open" : "")).join("")).join("\n");
