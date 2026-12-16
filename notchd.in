@@ -1,0 +1,25 @@
+#!/bin/sh
+# Starts notchd. Arguments go to quickshell, e.g. `notchd ipc call notch view open`.
+# It is also installed as `notch`, its name before 2026-12-15, so older scripts and setups still work.
+PATH=@libexecdir@:$PATH
+export PATH
+# Only one notch per desktop: started again (from a menu, a second autostart, a script), it says
+# so and stops. Commands such as `notchd ipc ...` always run.
+case ${1:--} in
+-*)
+  if notch-running; then
+    echo "notchd is already running on this desktop" >&2
+    exit 0
+  fi
+  # Choices from before the rename move to the new folder; the old name stays as a link to it.
+  state=${XDG_STATE_HOME:-$HOME/.local/state}
+  if [ -d "$state/notch" ] && [ ! -L "$state/notch" ] && [ ! -e "$state/notchd" ]; then
+    mv "$state/notch" "$state/notchd" && ln -s notchd "$state/notch"
+  fi
+  ;;
+esac
+# Qt warns that it can't register "org.quickshell" with the desktop portal (there is no .desktop
+# file for it). Harmless, but it looks like a failure to whoever just started the notch: hidden.
+QT_LOGGING_RULES="qt.qpa.services.warning=false${QT_LOGGING_RULES:+;$QT_LOGGING_RULES}"
+export QT_LOGGING_RULES
+exec quickshell -p "${NOTCH_QML:-@datadir@}" "$@"

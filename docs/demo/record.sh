@@ -15,7 +15,7 @@ if [[ ${1:-} != --inside ]]; then
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
   fi
-  notch=$(nix build --no-link --print-out-paths "$repo#notch")
+  notch=$(nix build --no-link --print-out-paths "$repo#notchd")
   python3 "$here/art.py" "$work"
   cat >"$work/sway.conf" <<EOF
 output HEADLESS-1 resolution 2560x1440 scale 2 bg $work/wall.png fill
@@ -62,16 +62,16 @@ ForegroundInactive=150,150,150
 KDE
 # No sound here: the bars dance to a made-up beat.
 export NOTCH_BARS="python3 $here/bars.py"
-mkdir -p "$XDG_CONFIG_HOME" "$XDG_STATE_HOME/notch"
-echo '{"style":"graphite","colour":"system","size":"small","show":["weather","cpu"]}' >"$XDG_STATE_HOME/notch/settings.json"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_STATE_HOME/notchd"
+echo '{"style":"graphite","colour":"system","size":"small","show":["weather","cpu"]}' >"$XDG_STATE_HOME/notchd/settings.json"
 # Batteries are the real ones of this PC. This mouse's receiver says it is a keyboard.
 export NOTCH_MOUSE=${NOTCH_MOUSE:-PRO X}
 python3 "$here/player.py" "$work" &
 sleep 1
-"$notch/bin/notch" &
+"$notch/bin/notchd" &
 sleep 4
 
-ipc() { "$notch/bin/notch" ipc call notch "$@"; }
+ipc() { "$notch/bin/notchd" ipc call notch "$@"; }
 player() {
   dbus-send --session --type=method_call --dest=org.mpris.MediaPlayer2.spotify \
     /org/mpris/MediaPlayer2 "org.mpris.MediaPlayer2.Player.$1"
