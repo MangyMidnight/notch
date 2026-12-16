@@ -555,6 +555,10 @@ ShellRoot {
                     interactive: contentHeight > height
                     boundsBehavior: Flickable.StopAtBounds
                     visible: picker.reveal.time > 0
+                    // Closing straight from the picker, it goes before the notch's back does: its style
+                    // tiles are dark boxes of their own, which would otherwise hang on a see-through notch.
+                    opacity: notch.open ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 90 } }
                     Picker {
                         id: picker
                         theme: look

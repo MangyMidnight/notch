@@ -152,7 +152,7 @@ Column {
             width: tipRow.implicitWidth + 16
             height: 22
             radius: 11
-            color: hinted ? root.theme.accent : root.theme.back.a > 0.5 ? Qt.lighter(root.theme.back, 1.6) : "#2a2a2a"
+            color: hinted ? root.theme.accent : root.theme.raised
             Behavior on color { ColorAnimation { duration: 140 } }
             border.width: 1
             border.color: Qt.alpha(root.theme.accent, 0.5)

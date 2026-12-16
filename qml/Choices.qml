@@ -4,7 +4,7 @@ import QtQuick
 
 QtObject {
     id: root
-    property string style: "graphite" // the shape: graphite, outline, bare, progress, island
+    property string style: "graphite" // the shape: graphite, outline, transparent, bare (Glass), progress, island
     property string colour: "system" // system, album or custom
     property string custom: "#b763cb" // the custom colour, "#rrggbb"
     property var show: ["weather"] // what the closed notch shows; see shows()
@@ -37,6 +37,7 @@ QtObject {
     // The old one-word themes work too: "album" is graphite in the cover's colour.
     function pick(name) {
         name = String(name).trim().toLowerCase();
+        if (name === "glass") name = "bare"; // its name in the picker
         if (/^#[0-9a-f]{6}$/.test(name)) { custom = name; colour = "custom"; }
         else if (name === "system" || name === "album" || name === "custom") colour = name;
         else if (Info.styles.includes(name)) style = name;

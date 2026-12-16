@@ -9,8 +9,8 @@ Item {
     id: root
     property var theme
     readonly property int n: Info.active.length
-    // What they are drawn on: the notch's own colour; the veil's darkest, without a shape.
-    readonly property color paper: theme.back.a > 0.5 ? theme.back : "#141418"
+    // What they are drawn on: the notch's own colour, or graphite's without one.
+    readonly property color paper: theme.paper
     readonly property real d: 30 // one bubble
     readonly property real restStep: 14 // huddled: mostly behind each other
     readonly property real openStep: d + 6
@@ -159,7 +159,7 @@ Item {
                 width: tipCol.implicitWidth + 18
                 height: tipCol.implicitHeight + 10
                 radius: 10
-                color: root.theme.back.a > 0.5 ? Qt.lighter(root.theme.back, 1.6) : "#2a2a2a"
+                color: root.theme.raised
                 border.width: 1
                 border.color: Qt.alpha(root.theme.accent, 0.5)
                 Column {

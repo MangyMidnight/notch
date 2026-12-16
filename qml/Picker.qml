@@ -31,12 +31,13 @@ Column {
         z: 10
         width: parent.width
         height: 30
-        // the notch's own colour behind, so the page scrolls away under it. With no shape there is no
-        // colour of its own: nothing at the top of the page, where it would only be a darker band on the
-        // veil, and the veil's own tint once the page scrolls under it.
+        // the notch's own colour behind, once the page scrolls under it, so the page scrolls away under
+        // it; with no shape, the veil's colour. Nothing at the top of the page: there it would only be a
+        // band of its own, which shows while a style is tried and the notch's back is still turning.
         readonly property bool bare: root.theme.back.a <= 0.5 && root.theme.veiled
-        color: !bare ? (root.theme.back.a > 0.5 ? root.theme.back : "#000000")
-            : Qt.alpha(root.theme.veilTint, 0.9 * Math.min(1, root.scrollY / 24))
+        readonly property real under: Math.min(1, root.scrollY / 24)
+        color: bare ? Qt.alpha(root.theme.veilTint, 0.9 * under)
+            : Qt.alpha(root.theme.back.a > 0.5 ? root.theme.back : "#000000", under)
         transform: Translate { y: Math.max(0, root.scrollY - head.y) }
         Tabs {
             id: tabs
@@ -98,8 +99,17 @@ Column {
                     }
                     Row {
                         spacing: 4
-                        Label { text: tile.modelData.name; color: tile.current ? root.theme.text : root.theme.soft }
+                        Label { id: styleName; text: tile.modelData.name; color: tile.current ? root.theme.text : root.theme.soft }
                         Icon { visible: tile.current; text: "check"; size: 15; color: root.theme.accent }
+                        // The see-through styles look alike closed, as the previews show them; the note
+                        // says how they differ open (and trying one shows it on the notch itself).
+                        Label {
+                            visible: !!tile.modelData.note
+                            text: tile.modelData.note ?? ""
+                            font.pixelSize: 10
+                            color: Qt.alpha(root.theme.soft, 0.75)
+                            anchors.baseline: styleName.baseline
+                        }
                     }
                 }
             }
