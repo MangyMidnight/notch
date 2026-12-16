@@ -16,7 +16,13 @@ Item {
     // 0: the open notch's row, 1: the tabs.
     property bool folded: false
     property real fold: folded ? 1 : 0
-    Behavior on fold { NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
+    // Icons are drawn snapped to whole pixels (Icon.qml), so while they slide and grow each would jump
+    // on its own, a pixel at a time, and the row would shake. Moving, they are drawn as images, which
+    // move smoothly between pixels; still, sharp again.
+    readonly property bool moving: fold > 0.001 && fold < 0.999
+    // Unfolding into the tabs it springs; folding back it settles without going past, or the icons
+    // would spread wider than the open notch's and snap back.
+    Behavior on fold { NumberAnimation { duration: 420; easing.type: root.folded ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 1.2 } }
     onShownChanged: if (shown) unfoldSoon.restart(); else { unfoldSoon.stop(); folded = false; }
     Timer { id: unfoldSoon; interval: 60; onTriggered: root.folded = true }
     // Back: the row comes back first, then the open notch.
@@ -43,7 +49,7 @@ Item {
     component Tool: Item {
         property alias icon: glyph.text
         property bool lit: false
-        width: 24 * (1 - Math.min(1, root.fold))
+        width: 22 * (1 - Math.min(1, root.fold)) // as wide as the open notch's buttons
         height: 22
         clip: true
         opacity: 1 - Math.min(1, root.fold * 1.6)
@@ -53,11 +59,16 @@ Item {
             size: 15
             scale: 1 - 0.5 * Math.min(1, root.fold)
             color: parent.lit ? root.theme.accent : Qt.alpha(root.theme.soft, 0.6)
+            layer.enabled: root.moving
+            layer.smooth: true
         }
     }
 
     Row {
         anchors.centerIn: parent
+        // Folded back, the icons stand exactly where the open notch's own stand (22 apart by 2), so
+        // nothing moves when that row takes over.
+        spacing: 2 * (1 - Math.min(1, Math.max(0, root.fold)))
         Tool { icon: "flip_to_front"; lit: root.choices?.onTop ?? false }
         Tool { icon: root.choices?.pinned ? "lock" : "lock_open"; lit: root.choices?.pinned ?? false }
         Row {
@@ -83,6 +94,8 @@ Item {
                     Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 2.5 } }
                     Icon {
                         x: index === 0 ? 3 + 2 * root.fold : 5
+                        layer.enabled: root.moving
+                        layer.smooth: true
                         anchors.verticalCenter: parent.verticalCenter
                         size: 15
                         text: tab.index === 0 && root.fold < 0.5 ? "tune" : tab.modelData.icon
