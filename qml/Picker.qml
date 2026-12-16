@@ -59,6 +59,7 @@ Column {
     Column {
         width: parent.width
         spacing: 10
+        topPadding: -6 // the tiles' names sit above them now: the heading moves up to make room
         visible: root.tab === "look"
         Label { text: "Style"; font.pixelSize: 15; color: root.theme.text; opacity: reveal.at(0) }
         Grid {
@@ -74,6 +75,21 @@ Column {
                     transform: Rise { part: reveal.at(1 + tile.index) }
                     readonly property bool current: root.choices.style === modelData.id
                     spacing: 4
+                    // The name on top, the preview under it.
+                    Row {
+                        spacing: 4
+                        Label { id: styleName; text: tile.modelData.name; color: tile.current ? root.theme.text : root.theme.soft }
+                        Icon { visible: tile.current; text: "check"; size: 15; color: root.theme.accent }
+                        // The see-through styles look alike closed, as the previews show them; the note
+                        // says how they differ open (and trying one shows it on the notch itself).
+                        Label {
+                            visible: !!tile.modelData.note
+                            text: tile.modelData.note ?? ""
+                            font.pixelSize: 10
+                            color: Qt.alpha(root.theme.soft, 0.75)
+                            anchors.baseline: styleName.baseline
+                        }
+                    }
                     Rectangle {
                         id: box
                         width: (root.width - 8) / 2
@@ -95,20 +111,6 @@ Column {
                             onEntered: root.tryStyle = tile.modelData.id
                             onExited: if (root.tryStyle === tile.modelData.id) root.tryStyle = ""
                             onClicked: root.choices.style = tile.modelData.id
-                        }
-                    }
-                    Row {
-                        spacing: 4
-                        Label { id: styleName; text: tile.modelData.name; color: tile.current ? root.theme.text : root.theme.soft }
-                        Icon { visible: tile.current; text: "check"; size: 15; color: root.theme.accent }
-                        // The see-through styles look alike closed, as the previews show them; the note
-                        // says how they differ open (and trying one shows it on the notch itself).
-                        Label {
-                            visible: !!tile.modelData.note
-                            text: tile.modelData.note ?? ""
-                            font.pixelSize: 10
-                            color: Qt.alpha(root.theme.soft, 0.75)
-                            anchors.baseline: styleName.baseline
                         }
                     }
                 }
