@@ -343,7 +343,9 @@ Column {
                 width: parent.width
                 running: root.shown
                 font.pixelSize: 13
-                text: Info.hasSong ? Info.artist : Info.player || !Info.playerName ? "Nothing playing" : Info.playerName + " is closed"
+                text: Info.hasSong ? Info.artist : Info.starting ? "Opening " + Info.starting.name + "…"
+                    : root.shelfShown ? "Play something"
+                    : Info.player || !Info.playerName ? "Nothing playing" : Info.playerName + " is closed"
                 color: root.theme.soft
             }
         }
@@ -478,7 +480,7 @@ Column {
         }
     }
     Rectangle {
-        visible: !Info.hasSong && (!!Info.player || !!Info.playerName) // nothing to start when following any player
+        visible: !Info.hasSong && !root.shelfShown && (!!Info.player || !!Info.playerName) // with NOTCH_PLAYER, or no shelf
         opacity: reveal.at(1)
         transform: Rise { part: reveal.at(1) }
         width: openLabel.implicitWidth + 28
@@ -495,10 +497,80 @@ Column {
         }
     }
 
+    // ---- nothing playing: the players on the shelf (Info.shelf), most recent first; a click plays one,
+    // starting it first if it is closed
+    readonly property bool shelfShown: !Info.hasSong && !Info.wanted && Info.shelf.length > 0 && root.choices.showsOpen("players")
+    Row {
+        id: shelf
+        visible: root.shelfShown
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 8
+        opacity: reveal.at(1)
+        transform: Rise { part: reveal.at(1) }
+        Repeater {
+            model: root.shelfShown ? Info.shelf : []
+            Rectangle {
+                id: tile
+                required property var modelData
+                readonly property bool busy: !!Info.starting && Info.starting.key === modelData.key && Info.starting.site === modelData.site
+                // As wide as the row allows, up to 110: four fit, and "YouTube Music" fits three to a row.
+                width: Math.min(110, (root.width - shelf.spacing * (Info.shelf.length - 1)) / Math.max(1, Info.shelf.length))
+                height: 90
+                radius: 14
+                color: tileArea.containsMouse || busy ? "#1cffffff" : "#0cffffff"
+                Behavior on color { ColorAnimation { duration: 120 } }
+                scale: tileArea.pressed ? 0.95 : 1
+                Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 2.5 } }
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 5
+                    Item {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 36
+                        height: 36
+                        AppIcon { anchors.fill: parent; size: 36; key: tile.modelData.key; browser: tile.modelData.browser }
+                        // A play mark on the icon's corner while hovered; turning while it starts.
+                        Rectangle {
+                            x: 22; y: 22
+                            width: 18; height: 18; radius: 9
+                            color: root.theme.accent
+                            opacity: tileArea.containsMouse || tile.busy ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: 120 } }
+                            Icon {
+                                id: mark
+                                anchors.centerIn: parent
+                                size: 13
+                                text: tile.busy ? "progress_activity" : "play_arrow"
+                                color: "#141414"
+                                RotationAnimation on rotation { running: tile.busy; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
+                                rotation: 0
+                            }
+                        }
+                    }
+                    Label {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(implicitWidth, tile.width - 12)
+                        text: tile.modelData.name
+                        font.pixelSize: 12
+                        color: root.theme.text
+                    }
+                    Label {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(implicitWidth, tile.width - 12)
+                        text: tile.busy ? "Opening…" : tile.modelData.last?.title ?? (tile.modelData.browser ? "Website" : "Open")
+                        font.pixelSize: 10
+                        color: root.theme.soft
+                    }
+                }
+                MouseArea { id: tileArea; anchors.fill: parent; hoverEnabled: true; onClicked: Info.start(tile.modelData) }
+            }
+        }
+    }
+
     // ---- at a glance: three to a row, each item stacked (icon, value, what it is) and centred, so
     // a row of any length centres as it should. A last row that isn't full is centred as a group;
     // the date alone on it has the room for its long form, "Tuesday, December 15".
-    readonly property var facts: Info.openKeys.split("\n").filter(k => root.choices.showsOpen(k))
+    readonly property var facts: Info.openKeys.split("\n").filter(k => k !== "players" && root.choices.showsOpen(k))
     Rectangle { visible: root.facts.length > 0; width: parent.width; height: 1; color: "#24ffffff"; opacity: reveal.at(2) }
     Item {
         id: factGrid

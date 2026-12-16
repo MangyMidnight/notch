@@ -46,6 +46,7 @@ It starts with your desktop from your next login (`systemctl --user start notchd
 - Follows whatever music is playing; skips videos.
 - Wrong guess? **Customize → Sources**: Block, Auto or Allow per app, or per site in a browser.
 - Several playing? Click a bubble beside the song to pick one.
+- Nothing playing? The open notch lists the players you used last; click one to start it playing, even when it is closed.
 
 ## Weather
 
@@ -116,6 +117,7 @@ notchd ipc call notch sources                  # every source with its rule, and
 notchd ipc call notch rule vlc block           # allow, block or auto
 notchd ipc call notch rule firefox/youtube.com block   # one site of a browser
 notchd ipc call notch follow mpv               # follow this one now; follow "" to let it choose again
+notchd ipc call notch play spotify             # start it playing, opening it if closed; play "" for the one played last
 ```
 
 </details>
