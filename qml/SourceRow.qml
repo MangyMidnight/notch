@@ -52,7 +52,7 @@ Column {
                 width: 9; height: 9; radius: 4.5
                 color: line.theme.accent
                 border.width: 2
-                border.color: line.theme.back.a > 0.5 ? line.theme.back : "#141418"
+                border.color: line.theme.paper
             }
         }
         Row {

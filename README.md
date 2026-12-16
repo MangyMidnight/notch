@@ -91,7 +91,7 @@ If your desktop doesn't start `graphical-session.target` (Hyprland without uwsm,
 
 ```sh
 notch ipc call notch view open      # or picker, sources (its Sources tab), or closed
-notch ipc call notch style island   # graphite, outline, bare, progress (the fill), island
+notch ipc call notch style island   # graphite, outline, transparent, glass (or bare), progress (the fill), island
 notch ipc call notch colour album   # system, album, or a colour such as '#4fb3ff'
 notch ipc call notch top true       # stay on top of everything; false to stay behind windows
 notch ipc call notch lock true      # open on a click only

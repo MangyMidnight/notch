@@ -57,7 +57,7 @@
         # Up to 30 seconds to start: a build machine can be slow.
         for _ in $(seq 150); do notch ipc call notch view open >/dev/null 2>&1 && break; sleep 0.2; done
         notch ipc call notch view open
-        for theme in graphite outline bare album progress island; do
+        for theme in graphite outline transparent bare album progress island; do
           notch ipc call notch theme $theme
           sleep 0.5
         done

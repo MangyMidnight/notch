@@ -63,7 +63,7 @@ Item {
         width: word.implicitWidth + 12
         height: 18
         radius: 9
-        color: root.theme.back.a > 0.5 ? Qt.lighter(root.theme.back, 1.6) : "#2a2a2a"
+        color: root.theme.raised
         Label { id: word; anchors.centerIn: parent; text: root.over >= 0 ? root.rules[root.over].name : ""; font.pixelSize: 10; color: root.theme.text }
     }
 }

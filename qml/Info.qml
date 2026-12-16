@@ -16,7 +16,7 @@ Singleton {
     // ("sources", below) are kept beside them, once for all notches.
     property var notches: []
     onNotchesChanged: saveSoon() // one more or one fewer
-    readonly property var styles: ["graphite", "outline", "bare", "progress", "island"]
+    readonly property var styles: ["graphite", "outline", "transparent", "bare", "progress", "island"]
     property bool ready: false // read: from now on changes are saved
     // No settings file yet: the notch has never run here, so it opens once by itself to be seen.
     property bool firstRun: false

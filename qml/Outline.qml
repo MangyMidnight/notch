@@ -16,6 +16,19 @@ Item {
     Behavior on e { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
     Behavior on back { ColorAnimation { duration: 220 } }
     Behavior on line { ColorAnimation { duration: 220 } }
+    // The veil leaves with its style as slowly as the next style's back comes, and keeps its colour
+    // while it goes: gone at once, the notch would flash see-through before the new back is in.
+    property real veiled: theme.veiled ? 1 : 0
+    Behavior on veiled { NumberAnimation { duration: 220 } }
+    property color veilFill // set, not bound: it keeps its colour while the next style comes
+    Component.onCompleted: veilFill = theme.veil
+    Behavior on veilFill { ColorAnimation { duration: 220 } }
+    function holdVeil() { if (theme.veiled) veilFill = theme.veil; }
+    Connections {
+        target: root.theme
+        function onVeilChanged() { root.holdVeil(); }
+        function onVeiledChanged() { root.holdVeil(); }
+    }
     readonly property real r: Math.min(radius, height / 2)
     readonly property real i: theme.line.a > 0 || veil > 0 ? 0.5 : 0 // keeps the line on whole pixels
 
@@ -56,12 +69,12 @@ Item {
         }
     }
 
-    // Under the notch's own back, which is see-through in the one style that is veiled. A faint light
+    // Under the notch's own back, which is see-through in the styles that are veiled. A faint light
     // edge keeps its shape where the veil meets a dark background.
     Body {
-        visible: root.theme.veiled && opacity > 0
-        opacity: root.veil
-        fill: root.theme.veil
+        visible: opacity > 0
+        opacity: root.veil * root.veiled
+        fill: root.veilFill
         stroke: Qt.alpha("#ffffff", 0.09)
     }
     Body { fill: root.back; stroke: root.line }

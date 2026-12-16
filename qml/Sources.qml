@@ -9,7 +9,7 @@ Column {
     property var reveal
     component Rise: Translate { property real part: 1; y: (1 - part) * 14 }
     spacing: 4
-    readonly property color paper: theme.back.a > 0.5 ? theme.back : "#141418"
+    readonly property color paper: theme.paper
     readonly property var groups: [
         { id: "music", name: "Music apps", icon: "library_music" },
         { id: "browser", name: "Browsers", icon: "language" },
