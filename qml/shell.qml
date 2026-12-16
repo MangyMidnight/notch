@@ -673,6 +673,15 @@ ShellRoot {
             Info.pickSource(s.key);
             return "";
         }
+        // Plays a player from the shelf, as clicking it on the open notch does: by part of its name or
+        // key (spotify, youtube), or with none the one played last. Starts it first if it is closed.
+        function play(name: string): string {
+            const n = name.toLowerCase();
+            const s = n ? Info.shelf.find(x => (x.key + " " + x.site + " " + x.name).toLowerCase().includes(n)) : Info.shelf[0];
+            if (!s) return n ? "nothing called " + name + "; there are: " + Info.shelf.map(x => x.name).join(", ") : "nothing to play";
+            Info.start(s);
+            return "";
+        }
         function at(n: int, what: string, value: string): string {
             const c = root.nth(n);
             if (!c) return "no notch " + n + ": there are " + Info.notches.length;

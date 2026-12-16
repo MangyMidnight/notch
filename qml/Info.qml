@@ -23,7 +23,7 @@ Singleton {
     property bool firstRun: false
     // What the open notch can show below the song, in its order; each notch shows those it doesn't
     // hide (Choices.hide). As one string, so it only changes when an item or a device comes or goes.
-    readonly property string openKeys: ["weather", "highlow", "rain", "cpu", "gpu", "memory"]
+    readonly property string openKeys: ["players", "weather", "highlow", "rain", "cpu", "gpu", "memory"]
         .concat(batteries.map(b => b.key), ["date"]).join("\n")
     FileView {
         id: settingsFile
@@ -216,8 +216,9 @@ Singleton {
     // browser says which page is playing, so YouTube Music can count while YouTube doesn't.
     // Each has a rule: "allow" (always followed), "block" (never) or "auto" (the guesses above).
     // Kept in settings.json as
-    // "sources": { key: { name, rule, seen, sites: { "youtube.com": { rule, seen } } } },
-    // `seen` in ms. Sources left on Auto that haven't played for `forgetDays` are forgotten; ones
+    // "sources": { key: { name, rule, seen, last, sites: { "youtube.com": { rule, seen, last } } } },
+    // `seen` in ms. `last` is the last song it played, { title, artist, url, at }, so the open notch
+    // can offer to play it again once the app is closed (see `shelf`). Sources left on Auto that haven't played for `forgetDays` are forgotten; ones
     // given a rule are kept.
     property var sources: ({})
     onSourcesChanged: saveSoon()
@@ -230,15 +231,18 @@ Singleton {
         if (!v || typeof v !== "object" || Array.isArray(v)) return out;
         const rule = r => rules.includes(r) ? r : "auto";
         const time = t => typeof t === "number" && isFinite(t) ? t : Date.now();
+        const str = x => typeof x === "string" ? x : "";
+        const song = x => x && typeof x === "object" && str(x.title)
+            ? { title: x.title, artist: str(x.artist), url: str(x.url), at: time(x.at) } : undefined;
         for (const key of Object.keys(v)) {
             const s = v[key];
             if (!s || typeof s !== "object") continue;
             const sites = {};
             for (const host of Object.keys(s.sites && typeof s.sites === "object" ? s.sites : {})) {
                 const x = s.sites[host];
-                sites[host] = typeof x === "string" ? { rule: rule(x), seen: Date.now() } : { rule: rule(x?.rule), seen: time(x?.seen) };
+                sites[host] = typeof x === "string" ? { rule: rule(x), seen: Date.now() } : { rule: rule(x?.rule), seen: time(x?.seen), last: song(x?.last) };
             }
-            out[key] = { name: typeof s.name === "string" && s.name ? s.name : key, rule: rule(s.rule), seen: time(s.seen), sites: sites };
+            out[key] = { name: typeof s.name === "string" && s.name ? s.name : key, rule: rule(s.rule), seen: time(s.seen), last: song(s.last), sites: sites };
         }
         return out;
     }
@@ -277,7 +281,7 @@ Singleton {
         if (!key || !rules.includes(rule)) return false;
         const all = Object.assign({}, sources);
         const s = Object.assign({ name: key, rule: "auto", seen: Date.now(), sites: {} }, all[key] ?? {});
-        if (site) s.sites = Object.assign({}, s.sites, { [site]: { rule: rule, seen: s.sites[site]?.seen ?? Date.now() } });
+        if (site) s.sites = Object.assign({}, s.sites, { [site]: Object.assign({ seen: Date.now() }, s.sites[site], { rule: rule }) });
         else s.rule = rule;
         all[key] = s;
         sources = all;
@@ -356,19 +360,31 @@ Singleton {
             active = list.filter(s => s.counted && s.player.trackTitle);
         }
         if (ready) remember(list);
+        nudge(players);
     }
     // New sources (and a browser's new sites) are written down, so they can be given a rule while
     // closed; ones already known get their `seen` renewed, once an hour at most.
+    // A followed source playing a song also notes that song as its `last`, when the song changes
+    // (or once an hour, to renew when it played).
     function remember(list) {
         const now = Date.now(), stale = t => !t || now - t > 3600000;
         let all = null;
         for (const l of list) {
             const s = (all ?? sources)[l.key];
-            if (s && !stale(s.seen) && (!l.site || (s.sites[l.site] && !stale(s.sites[l.site].seen)))) continue;
+            const p = l.player;
+            const song = l.counted && l.playing && p.trackTitle
+                ? { title: p.trackTitle, artist: p.trackArtist || "", url: String(p.metadata?.["xesam:url"] ?? ""), at: now } : null;
+            const had = l.site ? s?.sites?.[l.site]?.last : s?.last;
+            const newSong = !!song && (!had || had.title !== song.title || had.artist !== song.artist || stale(had.at));
+            if (!newSong && s && !stale(s.seen) && (!l.site || (s.sites[l.site] && !stale(s.sites[l.site].seen)))) continue;
             all = all ?? Object.assign({}, sources);
             const e = Object.assign({ name: l.name, rule: "auto", sites: {} }, all[l.key] ?? {});
             e.seen = now;
-            if (l.site) e.sites = Object.assign({}, e.sites, { [l.site]: { rule: e.sites[l.site]?.rule ?? "auto", seen: now } });
+            if (l.site) {
+                const x = Object.assign({ rule: "auto" }, e.sites[l.site], { seen: now });
+                if (newSong) x.last = song;
+                e.sites = Object.assign({}, e.sites, { [l.site]: x });
+            } else if (newSong) e.last = song;
             all[l.key] = e;
         }
         if (all) sources = all;
@@ -419,6 +435,76 @@ Singleton {
         return m < 60 ? "Played just now" : m < 1440 ? "Played " + Math.round(m / 60) + " h ago"
             : Math.round(m / 1440) === 1 ? "Played yesterday" : "Played " + Math.round(m / 1440) + " days ago";
     }
+    // ---- the shelf: players to start while nothing plays, shown on the open notch ("players"). Every source not blocked that has played a song the
+    // notch followed, plus music apps and allowed sources that haven't yet; a browser only by its
+    // sites, as a browser by itself plays nothing. Most recently played first, four at most.
+    readonly property var shelf: {
+        DesktopEntries.applications.values; // again once the desktop entries are read
+        const out = [];
+        for (const key of Object.keys(sources)) {
+            const s = sources[key];
+            for (const h of Object.keys(s.sites)) {
+                const x = s.sites[h], rule = ruleOf(key, h);
+                if (rule === "block" || !(x.last || x.rule === "allow")) continue;
+                out.push({ key: key, site: h, name: siteName(h), browser: true, last: x.last ?? null,
+                           url: x.last?.url || "https://" + h, at: x.last?.at ?? 0, seen: x.seen });
+            }
+            const kind = sourceKind(key, s.name);
+            if (s.rule === "block" || kind === "browser") continue;
+            if (!s.last && kind !== "music" && s.rule !== "allow") continue;
+            out.push({ key: key, site: "", name: s.name, browser: false, last: s.last ?? null, url: "", at: s.last?.at ?? 0, seen: s.seen });
+        }
+        return out.sort((a, b) => b.at - a.at || b.seen - a.seen).slice(0, 4);
+    }
+    readonly property var siteNames: ({ "music.youtube.com": "YouTube Music", "youtube.com": "YouTube", "twitch.tv": "Twitch",
+        "open.spotify.com": "Spotify Web", "soundcloud.com": "SoundCloud", "bandcamp.com": "Bandcamp", "tidal.com": "Tidal",
+        "deezer.com": "Deezer", "music.apple.com": "Apple Music", "mixcloud.com": "Mixcloud", "radio.garden": "Radio Garden" })
+    function siteName(h) {
+        if (siteNames[h]) return siteNames[h];
+        const word = h.replace(/^(www|m)\./, "").split(".")[0];
+        return word ? word[0].toUpperCase() + word.slice(1) : h;
+    }
+    // A shelf item's player, if it is open: its app, and for a site the tab on that site.
+    function playerFor(item) {
+        return Mpris.players.values.find(p => !p.dbusName.includes("playerctld") && keyOf(p) === item.key
+            && (!item.site || siteOf(p) === item.site)) ?? null;
+    }
+    // Play a shelf item: an open player is told to play; a closed one is started (a site opens its
+    // last page in its browser) and told to play once it shows up, until it does or 25 seconds
+    // pass. Started with systemd-run, so restarting the notch does not close it.
+    property var starting: null // { key, site, name, until }
+    property real poked: 0
+    function start(item) {
+        if (!item) return;
+        const p = playerFor(item);
+        if (p) {
+            follow = item.key;
+            p.play();
+            choose();
+            return;
+        }
+        const entry = DesktopEntries.heuristicLookup(item.key);
+        const cmd = entry?.command?.length ? entry.command.filter(a => !/^%[a-zA-Z]$/.test(a)) : [item.key];
+        if (item.site) cmd.push(item.url);
+        Quickshell.execDetached(["systemd-run", "--user", "--collect", "--quiet", "--"].concat(cmd));
+        starting = { key: item.key, site: item.site, name: item.name, until: Date.now() + 25000 };
+        poked = Date.now(); // give it a moment before the first nudge
+    }
+    function nudge(players) {
+        if (!starting) return;
+        const now = Date.now();
+        // A site's tab may not say its page at first: any tab of that browser not on another site.
+        const p = players.find(p => keyOf(p) === starting.key && (!starting.site || [starting.site, ""].includes(siteOf(p))));
+        if (p && p.isPlaying) {
+            follow = starting.key;
+            starting = null;
+        } else if (now > starting.until) starting = null;
+        else if (p && p.canPlay && now - poked > 1200) {
+            poked = now;
+            p.play();
+        }
+    }
+
     Timer { interval: 400; running: true; repeat: true; triggeredOnStart: true; onTriggered: info.choose() }
     // For "Open …" while it is closed: only a player that was asked for by name can be started.
     readonly property string playerName: !wanted ? "" : wanted === "spotify" ? "Spotify" : wanted[0].toUpperCase() + wanted.slice(1)
@@ -769,6 +855,7 @@ Singleton {
         case "gpu": return { icon: "developer_board", head: heat(4, true), note: "GPU " + unit(3, "%") };
         case "memory": return { icon: "storage", head: unit(2, "%"), note: "Memory" };
         case "date": return { icon: "calendar_today", head: dayMonth, note: weekday };
+        case "players": return { icon: "play_circle", head: "Players", note: "When nothing plays" };
         }
         return { icon: "help", head: "–", note: "" };
     }
