@@ -13,7 +13,8 @@ Singleton {
     // { "notches": [ { style, colour, custom, show, hide, size, pinned, onTop, position, output }, ... ] }.
     // The first notch's are also written at the top level, where they were before there could be
     // several notches, so an older notch started again still finds its look. The players' rules
-    // ("sources", below) are kept beside them, once for all notches.
+    // ("sources", below) are kept beside them, once for all notches. The presets have a file of
+    // their own (below), which a notch from before them, saving its settings, leaves alone.
     property var notches: []
     onNotchesChanged: saveSoon() // one more or one fewer
     readonly property var styles: ["graphite", "outline", "transparent", "bare", "progress", "island"]
@@ -42,8 +43,10 @@ Singleton {
         const list = Array.isArray(data.notches) && data.notches.length ? data.notches : [data];
         notches = list.map(n => maker.createObject(info, upgraded(n)));
         sources = sourcesFrom(data.sources);
+        oldPresets = data.presets; // where presets were kept at first: moved to their own file
         forgetOld();
         ready = true;
+        movePresets();
         saveSoon(); // in the new shape straight away
     }
     // Saved a moment later, so changes made together are written once: a second write
@@ -93,6 +96,79 @@ Singleton {
         c.destroy(1000); // once its window, which still looks at it, has gone
         return true;
     }
+    // ---- presets: looks saved under a name, to switch a notch to in one go (the open notch's
+    // bookmarks icon, or `preset NAME` for scripts). Kept in ~/.local/state/notchd/presets.json as
+    // { "presets": [ { name, style, colour, custom, size, show, hide }, ... ] }, in the order saved.
+    // Only the look and what is shown: not where a notch is, nor its lock or stay-on-top.
+    property var presets: []
+    onPresetsChanged: if (presetsRead) presetsSaving.restart()
+    property bool presetsRead: false // read: from now on changes are saved
+    property bool presetsMissing: false // no presets.json yet
+    property var oldPresets // what settings.json held, before presets had their own file
+    FileView {
+        id: presetsFile
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/notchd/presets.json"
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            if (info.presetsRead) return;
+            let data = {};
+            try { data = JSON.parse(text()) ?? {}; } catch (e) {}
+            info.presets = info.presetsFrom(data.presets);
+            info.presetsRead = true;
+        }
+        onLoadFailed: { info.presetsMissing = true; info.movePresets(); }
+    }
+    // No presets.json: once settings.json has been read too, any presets it holds move over.
+    function movePresets() {
+        if (presetsRead || !presetsMissing || !ready) return;
+        presets = presetsFrom(oldPresets);
+        presetsRead = true;
+        if (presets.length) presetsSaving.restart();
+    }
+    Timer {
+        id: presetsSaving
+        interval: 50
+        onTriggered: presetsFile.setText(JSON.stringify({ presets: info.presets }, null, 4) + "\n")
+    }
+    readonly property var presetKeys: ["style", "colour", "custom", "size", "show", "hide"]
+    function presetsFrom(v) {
+        if (!Array.isArray(v)) return [];
+        const out = [];
+        for (const p of v) {
+            const name = typeof p?.name === "string" ? p.name.trim() : "";
+            if (!name || out.some(o => o.name.toLowerCase() === name.toLowerCase())) continue;
+            const c = upgraded(p);
+            out.push({ name: name, style: c.style, colour: c.colour, custom: c.custom, size: c.size, show: c.show, hide: c.hide });
+        }
+        return out;
+    }
+    function presetNamed(name) {
+        name = String(name).trim().toLowerCase();
+        return presets.find(p => p.name.toLowerCase() === name) ?? null;
+    }
+    // Saves this notch's look as `name`; a preset of that name already (in any case) is updated in its place.
+    function savePreset(name, c) {
+        name = String(name).trim().slice(0, 24);
+        if (!name || !c) return false;
+        const p = { name: name, style: c.style, colour: c.colour, custom: c.custom, size: c.size, show: [...c.show], hide: [...c.hide] };
+        const old = presetNamed(name);
+        presets = old ? presets.map(o => o === old ? p : o) : [...presets, p];
+        return true;
+    }
+    function removePreset(name) {
+        const old = presetNamed(name);
+        if (old) presets = presets.filter(o => o !== old);
+        return !!old;
+    }
+    // The preset this notch looks like now, by name; empty when it matches none.
+    function presetOf(c) {
+        const same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+        const p = presets.find(p => p.style === c.style && p.colour === c.colour && p.size === c.size
+            && (p.colour !== "custom" || p.custom === c.custom) && same(p.show, c.show) && same(p.hide, c.hide));
+        return p ? p.name : "";
+    }
+
     // Whether any notch shows this, for what is only worth reading while shown.
     function wants(id) { return notches.some(n => n.show.includes(id)); }
 

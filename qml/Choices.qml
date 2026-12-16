@@ -55,6 +55,13 @@ QtObject {
         show = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
     }
 
+    // A preset (Info.presets): its look and what it shows, all at once.
+    function use(p) {
+        if (!p) return false;
+        style = p.style; colour = p.colour; custom = p.custom; size = p.size; show = [...p.show]; hide = [...p.hide];
+        return true;
+    }
+
     function showsOpen(id) { return !hide.includes(id); }
     function toggleOpen(id) { hide = hide.includes(id) ? hide.filter(x => x !== id) : [...hide, id]; }
 

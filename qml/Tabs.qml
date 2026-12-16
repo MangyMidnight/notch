@@ -106,6 +106,7 @@ Item {
                 }
             }
         }
+        Tool { icon: "bookmarks" }
         Tool { icon: "control_point_duplicate" }
         Tool { icon: "close" }
     }

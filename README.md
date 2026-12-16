@@ -72,7 +72,7 @@ NixOS: `programs.notchd.latitude` / `longitude`.
 - The weather is from [Open-Meteo](https://open-meteo.com), which needs no account.
 - GPU numbers work on Nvidia and AMD cards.
 - The bars move with the sound through [cava](https://github.com/karlstav/cava), which comes along on NixOS (on Arch: `pacman -S cava`). Without it they move at random. Each bar adjusts to the song, so quiet songs move them as much as loud ones.
-- Choices made on the notches are kept in `~/.local/state/notchd/settings.json`.
+- Choices made on the notches are kept in `~/.local/state/notchd/settings.json`, and saved presets in `presets.json` beside it.
 
 </details>
 <details><summary>Other distributions</summary>
@@ -97,6 +97,7 @@ notchd ipc call notch top true       # stay on top of everything; false to stay 
 notchd ipc call notch lock true      # open on a click only
 notchd ipc call notch items time,weather                 # what the closed notch shows
 notchd ipc call notch openItems weather,cpu,gpu,memory   # what the open notch shows below the song
+notchd ipc call notch preset Gaming    # a preset saved from Customize → Look; `presets` lists them
 ```
 
 These change every notch, and `view` the first. For one notch, by its number in `list`:
