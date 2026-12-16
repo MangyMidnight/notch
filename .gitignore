@@ -2,6 +2,7 @@ result
 result-*
 *.tmp
 packaging/arch/notch/
+packaging/arch/notchd/
 packaging/arch/src/
 packaging/arch/pkg/
 packaging/arch/*.pkg.tar.*

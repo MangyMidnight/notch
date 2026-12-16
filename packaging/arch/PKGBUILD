@@ -1,28 +1,30 @@
 # Builds the latest commit. On CachyOS or Arch: makepkg -si
-pkgname=notch-git
+pkgname=notchd-git
 pkgver=r1
 pkgrel=1
 pkgdesc='A notch at the top of the screen: music, weather, temperatures and batteries (Quickshell)'
 arch=(any)
-url='https://github.com/gotoel/notch'
+url='https://github.com/gotoel/notchd'
 license=(MIT)
 depends=(quickshell ttf-material-symbols-variable bash coreutils curl findutils gawk jq systemd)
 optdepends=('cava: bars that move with the music (without it they move at random)'
             'upower: batteries of wireless devices: headset, mouse, controller, phone and more'
             'nvidia-utils: load and temperature of Nvidia cards')
 makedepends=(git make)
-provides=(notch)
-conflicts=(notch)
-source=("notch::git+$url.git")
+# Called notch-git before 2026-12-15: this one takes its place.
+provides=(notchd notch notch-git)
+conflicts=(notchd notch notch-git)
+replaces=(notch-git)
+source=("notchd::git+$url.git")
 sha256sums=(SKIP)
 
 pkgver() {
-  cd notch
+  cd notchd
   printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
 }
 
 package() {
-  cd notch
+  cd notchd
   make DESTDIR="$pkgdir" PREFIX=/usr install
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

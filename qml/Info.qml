@@ -9,7 +9,7 @@ import Quickshell.Services.UPower
 Singleton {
     id: info
 
-    // ---- choices: each notch has its own (Choices.qml), kept in ~/.local/state/notch/settings.json as
+    // ---- choices: each notch has its own (Choices.qml), kept in ~/.local/state/notchd/settings.json as
     // { "notches": [ { style, colour, custom, show, hide, size, pinned, onTop, position, output }, ... ] }.
     // The first notch's are also written at the top level, where they were before there could be
     // several notches, so an older notch started again still finds its look. The players' rules
@@ -26,7 +26,7 @@ Singleton {
         .concat(batteries.map(b => b.key), ["date"]).join("\n")
     FileView {
         id: settingsFile
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/notch/settings.json"
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/notchd/settings.json"
         blockLoading: true
         printErrors: false
         onLoaded: info.read(text())

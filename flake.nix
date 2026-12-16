@@ -11,10 +11,14 @@
     in
     {
       packages = forAll (pkgs: rec {
-        notch = pkgs.callPackage ./nix/package.nix { };
-        default = notch;
+        notchd = pkgs.callPackage ./nix/package.nix { };
+        notch = notchd; # its name before 2026-12-15
+        default = notchd;
       });
-      overlays.default = final: _: { notch = final.callPackage ./nix/package.nix { }; };
+      overlays.default = final: _: rec {
+        notchd = final.callPackage ./nix/package.nix { };
+        notch = notchd;
+      };
       nixosModules.default = ./nix/nixos.nix;
       homeManagerModules.default = ./nix/home-manager.nix;
       formatter = forAll (pkgs: pkgs.nixfmt);

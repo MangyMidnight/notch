@@ -16,8 +16,8 @@ in
     package = mkOption {
       type = types.package;
       default = pkgs.callPackage ./package.nix { };
-      defaultText = lib.literalMD "notch, built with your nixpkgs";
-      description = "The notch package.";
+      defaultText = lib.literalMD "notchd, built with your nixpkgs";
+      description = "The notchd package.";
     };
     latitude = optional (types.either types.float types.str) 40.71 "Latitude for the weather.";
     longitude = optional (types.either types.float types.str) (-74.01) "Longitude for the weather.";

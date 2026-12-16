@@ -1,5 +1,5 @@
 // One notch's own choices: where it is and how it looks. Info keeps one for each notch and
-// saves them all to ~/.local/state/notch/settings.json.
+// saves them all to ~/.local/state/notchd/settings.json.
 import QtQuick
 
 QtObject {
