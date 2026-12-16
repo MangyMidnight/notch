@@ -14,13 +14,28 @@ Item {
     readonly property real d: 30 // one bubble
     readonly property real restStep: 14 // huddled: mostly behind each other
     readonly property real openStep: d + 6
-    readonly property bool spread: hover.hovered
+    // Spread while the pointer is over them, or near: the hover area grows with them (and covers
+    // the tips below), and they wait a moment before huddling again, so slipping off by a few
+    // pixels doesn't fold them away.
+    readonly property bool spread: hover.hovered || linger.running
     readonly property real restWidth: d + (n - 1) * restStep
     readonly property real openWidth: d + (n - 1) * openStep
     width: restWidth
     height: d + 4
 
-    HoverHandler { id: hover }
+    Item {
+        id: zone
+        z: 100 // over the bubbles, but it doesn't take the pointer from them: see `blocking`
+        anchors { right: parent.right; rightMargin: -8; top: parent.top; topMargin: root.spread ? -12 : 0 }
+        width: (root.spread ? root.openWidth + 32 : root.restWidth) + 8
+        height: root.spread ? root.height + 12 + 56 : root.height
+        HoverHandler {
+            id: hover
+            blocking: false
+            onHoveredChanged: if (!hovered) linger.restart()
+        }
+    }
+    Timer { id: linger; interval: 450 }
 
     // Spread out, they lie over the end of the title: a soft backdrop keeps them readable.
     Rectangle {
