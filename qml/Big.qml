@@ -327,7 +327,7 @@ Column {
         opacity: reveal.at(0)
         transform: Rise { part: reveal.at(0) }
         // The cover itself is in shell.qml, as it grows out of the closed notch.
-        MouseArea { width: 60; height: 60; enabled: Info.hasSong; onClicked: if (Info.player?.canRaise) Info.player.raise() }
+        MouseArea { width: 60; height: 60; enabled: Info.hasSong; onClicked: Info.showPlayer() }
         // A title or artist too long to fit slides to show its end, and back.
         Column {
             anchors { left: parent.left; leftMargin: Info.hasSong ? 72 : 0; right: parent.right

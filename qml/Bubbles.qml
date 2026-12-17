@@ -36,6 +36,18 @@ Item {
         }
     }
     Timer { id: linger; interval: 450 }
+    // The one bubble under the pointer, by where it sits once spread, while spread: one tip at a
+    // time, even while they slide over each other, and none left on by a bubble that slid away.
+    readonly property int overIndex: {
+        if (!spread || !hover.hovered) return -1;
+        const at = zone.mapToItem(root, hover.point.position);
+        if (at.y < (height - d) / 2 || at.y > (height + d) / 2) return -1;
+        for (let i = 0; i < n; i++) {
+            const left = width - d - (n - 1 - i) * openStep;
+            if (at.x >= left && at.x < left + d) return i;
+        }
+        return -1;
+    }
 
     // Spread out, they lie over the end of the title: a soft backdrop keeps them readable.
     Rectangle {
@@ -62,7 +74,7 @@ Item {
             readonly property var p: modelData.player
             readonly property bool current: Info.player === p
             readonly property bool pinned: Info.follow === modelData.key
-            readonly property bool over: area.containsMouse
+            readonly property bool over: root.overIndex === index
             // Laid out from the right: the last one sits at the right edge.
             readonly property int fromRight: root.n - 1 - index
             // Its cover, saved by notch-art as the big one is: players give web addresses too.
@@ -190,7 +202,7 @@ Item {
                             color: bubble.pinned || bubble.p?.isPlaying ? root.theme.accent : root.theme.soft
                         }
                     }
-                    Label { text: bubble.p?.trackTitle ?? ""; font.pixelSize: 11; color: root.theme.soft }
+                    Label { text: bubble.p?.trackTitle ?? ""; font.pixelSize: 11; color: root.theme.soft; width: Math.min(implicitWidth, 240); elide: Text.ElideRight }
                 }
             }
         }

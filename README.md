@@ -46,6 +46,7 @@ It starts with your desktop from your next login (`systemctl --user start notchd
 - Follows whatever music is playing; skips videos.
 - Wrong guess? **Customize → Sources**: Block, Auto or Allow per app, or per site in a browser.
 - Several playing? Click a bubble beside the song to pick one.
+- Want to change songs in the app? Click the cover: the player comes to the front, in the middle of your main screen. (On KDE; elsewhere only players that can bring themselves forward do.)
 - Nothing playing? The open notch lists the players you used last; click one to start it playing, even when it is closed.
 
 ## Weather
