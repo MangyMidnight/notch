@@ -550,6 +550,22 @@ Singleton {
     readonly property bool volumeChanging: volumeShown.running
     readonly property string volumeIcon: muted ? "volume_off" : volume < 0.5 ? "volume_down" : "volume_up"
 
+    // ---- the player's window, for a click on the cover: in front and centred on the main screen
+    // (KDE only, by notch-show); elsewhere the player is asked to raise itself, if it can.
+    function showPlayer() {
+        const p = player;
+        if (!p) return;
+        shower.player = p;
+        shower.running = false;
+        shower.command = ["notch-show", keyOf(p), p.trackTitle || ""];
+        shower.running = true;
+    }
+    Process {
+        id: shower
+        property var player: null
+        onExited: code => { if (code !== 0 && player?.canRaise) player.raise(); }
+    }
+
     // ---- cover and its colour
     property string cover: ""
     readonly property string coverUrl: hasSong ? player.trackArtUrl : ""

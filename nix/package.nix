@@ -11,6 +11,7 @@
   findutils,
   gawk,
   jq,
+  systemd,
 }:
 let
   version = "0.1.0";
@@ -50,6 +51,12 @@ let
       (tool "notch-running" [
         quickshell
         gawk
+      ])
+      (tool "notch-show" [
+        coreutils
+        gawk
+        jq
+        systemd
       ])
     ];
     # Only one notch per desktop, and choices from before the rename moved: see notchd.in.

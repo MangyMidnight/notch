@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Brings a player's window to the front, centred on the main screen, for a click on the cover.
+# Arguments: the player's app (its desktop entry or MPRIS name) and the song's title, which
+# picks the right window of a browser. Only KDE lets another program move windows: elsewhere it
+# fails, so the notch can ask the player to raise itself instead.
+set -euo pipefail
+app=${1:?app}
+title=${2:-}
+busctl --user status org.kde.KWin >/dev/null 2>&1 || exit 1
+
+dir=${XDG_RUNTIME_DIR:?}/notch-show
+mkdir -p "$dir"
+name=notch-show-$$
+file=$dir/$name.js
+trap 'rm -f "$file"' EXIT
+
+# A KWin script, as KWin has no plain command for this. The window found is the top one of the
+# app, or of its windows the top one whose title has the song in it.
+{
+  jq -n --arg app "$app" --arg title "$title" '"const app = \($app | ascii_downcase | tojson), title = \($title | tojson);"' -r
+  cat <<'EOF'
+const mine = w => w.normalWindow && [w.desktopFileName, w.resourceClass, w.resourceName]
+    .some(n => n && String(n).toLowerCase() === app);
+const all = workspace.stackingOrder.filter(mine).reverse();
+const w = all.find(w => title && w.caption.includes(title)) ?? all[0];
+if (w) {
+    const screen = workspace.screenOrder?.[0] ?? workspace.activeScreen;
+    w.minimized = false;
+    if (!w.onAllDesktops) w.desktops = [workspace.currentDesktop];
+    if (w.output !== screen) workspace.sendClientToScreen(w, screen);
+    if (!w.fullScreen && w.maximizeMode === 0) {
+        const area = workspace.clientArea(KWin.MaximizeArea, screen, workspace.currentDesktop);
+        const g = w.frameGeometry;
+        const width = Math.min(g.width, area.width), height = Math.min(g.height, area.height);
+        w.frameGeometry = { x: Math.round(area.x + (area.width - width) / 2),
+            y: Math.round(area.y + (area.height - height) / 2), width, height };
+    }
+    workspace.activeWindow = w;
+}
+EOF
+} >"$file"
+
+id=$(busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss "$file" "$name" | awk '{print $2}')
+busctl --user call org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script run
+sleep 1
+busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s "$name" >/dev/null
