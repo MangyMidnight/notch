@@ -10,14 +10,18 @@ ShellRoot {
     function fit(v, low, high) { return Math.max(low, Math.min(high, v)); }
 
     // ---- monitors
-    // The monitor a notch is on: by its name; settings from before names were kept, by its corner
-    // "x,y"; never dragged, the one at NOTCH_AT ("x,y", its top left corner), else the first.
-    // Null while its monitor is missing (asleep, unplugged): the notch waits, hidden, and comes
-    // back with it. Waking from sleep shows a stand-in with no name for a moment, which never counts.
+    // The monitor a notch is on: by its name; when no monitor has that name, or for settings from
+    // before names were kept, by its corner "x,y"; never dragged, the one at NOTCH_AT ("x,y", its top
+    // left corner), else the first. The corner is the fallback because a reboot can rename the
+    // connectors (DP-3 comes back as DP-1) while the desktop layout stays put; the saved name is
+    // kept, so a monitor that only went away is the notch's home again once it is back.
+    // Null while its monitor is missing (asleep, unplugged) and nothing is at its corner: the notch
+    // waits, hidden, and comes back with it. Waking from sleep shows a stand-in with no name for a
+    // moment, which never counts.
     function screenOf(c) {
         const all = Quickshell.screens.filter(s => s.name);
-        if (c.output) return all.find(s => s.name === c.output) ?? null;
         const at = all.find(s => key(s) === c.place.monitor);
+        if (c.output) return all.find(s => s.name === c.output) ?? at ?? null;
         return at ?? all.find(s => key(s) === Quickshell.env("NOTCH_AT")) ?? all[0] ?? null;
     }
     // Every notch's window, in the saved order.
@@ -690,7 +694,8 @@ ShellRoot {
         function list(): string {
             return Info.notches.map((c, i) => {
                 const p = c.place, s = root.screenOf(c);
-                const where = (c.output || p.monitor || "first monitor") + (s ? "" : " (missing: hidden)")
+                const where = (c.output || p.monitor || "first monitor")
+                    + (!s ? " (missing: hidden)" : c.output && s.name !== c.output ? " (missing: on " + s.name + ", at its corner)" : "")
                     + ", " + (p.centre < 0 ? "middle" : "x " + p.centre) + ", " + (p.edge === 0 && !p.up ? "top edge" : (p.up ? "bottom " : "top ") + "at y " + p.edge);
                 return (i + 1) + ": " + where + "; " + c.style + ", " + (c.colour === "custom" ? c.custom : c.colour) + ", " + c.size
                     + ", shows " + (c.show.join(",") || "nothing") + (c.onTop ? ", on top" : "") + (c.pinned ? ", locked" : "");
